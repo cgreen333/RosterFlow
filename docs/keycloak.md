@@ -53,3 +53,14 @@ If an account was edited outside RosterFlow after a preview, make a new preview.
 - [Docker quickstart](https://www.keycloak.org/getting-started/getting-started-docker)
 - [Admin REST API](https://www.keycloak.org/docs-api/latest/rest-api/index.html)
 - [Administration guide](https://www.keycloak.org/docs/latest/server_admin/)
+
+## Docker check errors
+
+The launcher checks the command, engine, Linux container mode, and Compose before changing configuration.
+
+- **Command not found:** if Docker Desktop was recently installed, close and reopen the terminal. Check `docker --version` in the new terminal.
+- **Cannot reach the engine:** check Docker Desktop's engine status. If it says running, use `docker context show` and `docker info` in the same terminal to inspect the connection. The launcher preserves Docker's original error.
+- **Windows containers:** switch to Linux containers in Docker Desktop; Keycloak uses a Linux image.
+- **Compose unavailable:** check `docker compose version` and your Docker Desktop installation.
+
+No data reset or container deletion is needed for these checks.

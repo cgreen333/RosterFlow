@@ -55,7 +55,7 @@ Each employee has a separate result. If an operation fails, inspect the error an
 npm test
 ```
 
-The 18 tests cover CSV validation, approvals, repeat imports, transfers, offboarding, partial failures, recovery, persistence, the local HTTP API, and the Keycloak adapter. Adapter tests use a local HTTP test server.
+The 25 tests cover CSV validation, approvals, repeat imports, transfers, offboarding, partial failures, recovery, persistence, the local HTTP API, and the Keycloak adapter. Adapter tests use a local HTTP test server.
 
 A real Keycloak container and the browser layout have not been verified yet. The next check is to run both sample rosters against the local realm and confirm the account and group changes in Keycloak.
 

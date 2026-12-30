@@ -1,6 +1,7 @@
 import { existsSync, readFileSync, writeFileSync } from 'node:fs';
 import { spawnSync } from 'node:child_process';
 import { setTimeout as delay } from 'node:timers/promises';
+import { checkDocker } from './docker-check.js';
 
 function run(command, args, message) {
   const result = spawnSync(command, args, {stdio: 'inherit', timeout: 180000});
@@ -8,7 +9,8 @@ function run(command, args, message) {
 }
 
 try {
-  run('docker', ['info', '--format', '{{.ServerVersion}}'], 'Start Docker Desktop and run this command again.');
+  const docker = checkDocker();
+  console.log(`Docker ${docker.version} · Linux engine ready`);
   if (!existsSync('.env')) run(process.execPath, ['configure.js'], 'Could not create .env.');
   run('docker', ['compose', 'up', '-d'], 'Could not start Keycloak. Check docker compose logs keycloak.');
   console.log('Waiting for Keycloak…');
