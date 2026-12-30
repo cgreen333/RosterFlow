@@ -12,7 +12,7 @@ function render(b){selected=b;$('review').hidden=false;$('batch-state').textCont
  $('audit').replaceChildren();for(const event of b.audit){const li=document.createElement('li');li.textContent=new Date(event.at).toLocaleTimeString()+' · '+event.event;$('audit').append(li);}
  $('approval').hidden=b.status==='complete';$('confirm').value='';$('execute').textContent=b.status==='needs_review'?'Approve retry':'Approve & execute';
 }
-async function history(){const data=await api('/api/batches');$('mode').textContent=data.mode==='demo'?'DEMO · simulated identity':'KEYCLOAK · local identity';$('history').replaceChildren();for(const batch of data.batches){const button=document.createElement('button');button.className='history secondary';button.textContent=`${new Date(batch.created).toLocaleString()} · ${batch.mode} · ${batch.status} · ${batch.rows.length} employees`;button.onclick=()=>{render(batch);$('review').scrollIntoView({behavior:'smooth',block:'start'});};$('history').append(button);}if(!data.batches.length)$('history').textContent='Your first preview will appear here.';}
+async function history(){const data=await api('/api/batches');$('mode').textContent=data.mode==='demo'?'DEMO · simulated identity':'KEYCLOAK · local identity';$('history').replaceChildren();for(const batch of data.batches){const button=document.createElement('button');button.className='history secondary';button.textContent=`${new Date(batch.created).toLocaleString()} · ${batch.mode} · ${batch.status} · ${batch.rows.length} employees`;button.onclick=()=>{render(batch);$('review').scrollIntoView({behavior:'smooth',block:'start'});};$('history').append(button);}if(!data.batches.length)$('history').textContent='Your first preview will appear here.';await refreshConnection();}
 async function run(fn){if(busy)return;busy=true;$('preview').disabled=true;$('execute').disabled=true;try{await fn();}catch(e){message(e.message);$('status').focus();}finally{busy=false;$('preview').disabled=false;$('execute').disabled=false;}}
 $('sample').onclick=()=>{invalidate();$('csv').value=onboarding;message('Onboarding sample loaded. Preview before executing.');};
 $('changes').onclick=()=>{invalidate();$('csv').value=moved;message('Transfer/departure sample loaded. Run onboarding first for a complete walkthrough.');};
@@ -20,3 +20,23 @@ $('upload').onchange=()=>run(async()=>{const file=$('upload').files[0];if(file){
 $('preview').onclick=()=>run(async()=>{render(await api('/api/preview',{csv:$('csv').value}));await history();message('Preview ready. Review the changes before approving.');$('review').scrollIntoView({behavior:'smooth',block:'start'});});
 $('execute').onclick=()=>run(async()=>{if(!selected)throw Error('Preview a roster first');const b=await api(`/api/batches/${selected.id}/execute`,{confirm:$('confirm').value});render(b);await history();message(b.status==='complete'?'Batch verified successfully.':'Some employees need review. Inspect the result and audit before retrying.');});
 history().catch(e=>message(e.message));
+
+async function refreshConnection(){
+  $('refresh-connection').disabled=true;
+  try {
+    const data=await api('/api/connection');
+    const real=data.mode==='keycloak';
+    $('connection-state').textContent=data.connected?(real?'Keycloak connected · rosterflow realm':'Demo mode · simulated accounts'):(real?'Keycloak unavailable':'Demo provider unavailable');
+    $('connection-state').className=data.connected&&real?'connected':'';
+    $('connection-help').textContent=data.error||(real?'Account creation, group changes, and disabling now use the Keycloak Admin API.':'To make real identity changes, start your local Keycloak server using the steps below.');
+    $('connection-setup').open=!real||!data.connected;
+    $('keycloak-admin').hidden=!real;
+    if(data.adminUrl)$('keycloak-admin').href=data.adminUrl;
+    $('directory').replaceChildren();
+    for(const user of data.employees){const tr=document.createElement('tr');for(const value of [user.username+' · '+user.name,user.enabled?'Enabled':'Disabled',user.groups.join(', ')||'None']){const td=document.createElement('td');td.textContent=value;tr.append(td);}$('directory').append(tr);}
+    $('directory-help').textContent=!data.connected?'Accounts could not be checked. No simulated fallback is used.':data.employees.length?(real?'Read directly from Keycloak. Open its admin console to verify the same accounts.':'These accounts are stored in the local simulator.'):'No managed accounts found for recent imports. Run the onboarding sample first.';
+    $('checked-at').textContent='Checked '+new Date(data.checkedAt).toLocaleTimeString();
+  }catch(error){$('connection-state').textContent='Connection check failed';$('connection-help').textContent=error.message;$('directory').replaceChildren();$('keycloak-admin').hidden=true;$('directory-help').textContent='Previous account results cleared. Check the connection again.';}
+  finally{$('refresh-connection').disabled=false;}
+}
+$('refresh-connection').onclick=refreshConnection;

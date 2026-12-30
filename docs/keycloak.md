@@ -7,19 +7,20 @@ Use a local Docker installation and fictional employee records. The app accepts 
 From the repository root:
 
 ```sh
-node configure.js
-docker compose up -d
+npm run keycloak
 ```
 
-`configure.js` writes generated passwords and a worker secret to `.env`. It will not overwrite an existing file. Keep that file private.
+The command creates `.env` if needed, starts Docker Compose, waits for the server, and runs realm setup. It sets `RF_MODE=keycloak` only after setup succeeds. It reuses an existing `.env` so credentials are not replaced.
 
-Wait for http://127.0.0.1:8080 to respond. You can check startup with:
+When it finishes, stop RosterFlow with Ctrl+C and run `npm start` again. The **Identity connection** panel should show **Keycloak connected · rosterflow realm**. If it reports an error, fix the connection before running any batches. There is no automatic fallback to the simulator.
+
+For startup details, run:
 
 ```sh
 docker compose logs keycloak
 ```
 
-Then run `npm run setup`. If the server is still starting, wait and try setup again.
+You can still run the steps separately with `node configure.js`, `docker compose up -d`, and `npm run setup`. Manual setup leaves the mode unchanged; set `RF_MODE=keycloak` in `.env` yourself in that case.
 
 Setup creates the `rosterflow` realm, its three `rf-` department groups, and the `rosterflow-worker` service account. It gives the worker `manage-users`, `view-users`, `query-users`, and `query-groups` permissions in that realm. It also enables admin editing of custom user attributes so the account ownership markers can be saved.
 

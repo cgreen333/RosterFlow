@@ -4,6 +4,7 @@ import {fileURLToPath} from 'node:url';
 import {DatabaseSync} from 'node:sqlite';
 import {DemoProvider,KeycloakProvider} from './providers.js';
 import {Workflow} from './workflow.js';
+import {inspectConnection} from './connection.js';
 export function makeServer(flow){
   return http.createServer(async(req,res)=>{
     const send=(status,data,type='application/json')=>{res.writeHead(status,{'Content-Type':type,'X-Content-Type-Options':'nosniff','Cache-Control':'no-store','Content-Security-Policy':"default-src 'self'; script-src 'self'; style-src 'self'; connect-src 'self'; frame-ancestors 'none'; base-uri 'none'; form-action 'self'"});res.end(type==='application/json'?JSON.stringify(data):data);};
@@ -11,6 +12,7 @@ export function makeServer(flow){
       if(!/^(127\.0\.0\.1|localhost):\d+$/.test(req.headers.host||''))return send(403,{error:'Local access only'});
       const url=new URL(req.url,'http://'+req.headers.host);
       if(req.method==='GET'){
+        if(url.pathname==='/api/connection')return send(200,await inspectConnection(flow));
         if(url.pathname==='/api/batches')return send(200,{mode:flow.provider.mode,batches:flow.list()});
         const files={'/':'index.html','/app.js':'app.js','/style.css':'style.css'};
         if(files[url.pathname]){const type=url.pathname.endsWith('.js')?'text/javascript':url.pathname.endsWith('.css')?'text/css':'text/html';return send(200,await readFile(new URL('./public/'+files[url.pathname],import.meta.url)),type);}

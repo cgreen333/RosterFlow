@@ -22,22 +22,17 @@ Demo accounts and batch history are saved in `rosterflow-demo.db` between restar
 
 ## Using Keycloak
 
-With Docker running:
+With Docker Desktop running:
 
 ```sh
-node configure.js
-docker compose up -d
+npm run keycloak
 ```
 
-Wait for [Keycloak](http://127.0.0.1:8080) to open, then run:
+This starts the container, waits for Keycloak, creates the local realm and worker account, and changes `.env` to use Keycloak. Stop any running RosterFlow process with Ctrl+C, then run `npm start` again.
 
-```sh
-npm run setup
-```
+The **Identity connection** panel should say **Keycloak connected · rosterflow realm**. Its account table reads directly from Keycloak. The **Open Keycloak users** link opens the same realm in the admin console, so you can verify each change there too.
 
-Change `RF_MODE=demo` to `RF_MODE=keycloak` in `.env` and restart the app. Setup creates a local `rosterflow` realm, department groups, and a worker service account.
-
-See [Keycloak setup](docs/keycloak.md) for credentials, permissions, and troubleshooting. Generated secrets and database files are excluded from Git.
+See [Keycloak setup](docs/keycloak.md) for credentials and troubleshooting, or follow the [demo walkthrough](docs/demo.md). Generated secrets and database files are excluded from Git.
 
 ## Roster format
 
@@ -60,7 +55,7 @@ Each employee has a separate result. If an operation fails, inspect the error an
 npm test
 ```
 
-The 15 tests cover CSV validation, approvals, repeat imports, transfers, offboarding, partial failures, recovery, persistence, the local HTTP API, and the Keycloak adapter. Adapter tests use a local HTTP test server.
+The 18 tests cover CSV validation, approvals, repeat imports, transfers, offboarding, partial failures, recovery, persistence, the local HTTP API, and the Keycloak adapter. Adapter tests use a local HTTP test server.
 
 A real Keycloak container and the browser layout have not been verified yet. The next check is to run both sample rosters against the local realm and confirm the account and group changes in Keycloak.
 
