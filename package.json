@@ -1,0 +1,19 @@
+{
+  "name": "rosterflow",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "engines": {
+    "node": ">=24"
+  },
+  "scripts": {
+    "start": "node --env-file-if-exists=.env server.js",
+    "test": "node --test",
+    "setup": "node --env-file=.env setup.js"
+  },
+  "description": "Preview and apply employee account changes from a CSV roster.",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/cgreen333/RosterFlow.git"
+  }
+}

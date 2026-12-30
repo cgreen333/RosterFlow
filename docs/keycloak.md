@@ -1,0 +1,54 @@
+# Keycloak setup
+
+Use a local Docker installation and fictional employee records. The app accepts only a local Keycloak URL and the `rosterflow` realm.
+
+## Start the server
+
+From the repository root:
+
+```sh
+node configure.js
+docker compose up -d
+```
+
+`configure.js` writes generated passwords and a worker secret to `.env`. It will not overwrite an existing file. Keep that file private.
+
+Wait for http://127.0.0.1:8080 to respond. You can check startup with:
+
+```sh
+docker compose logs keycloak
+```
+
+Then run `npm run setup`. If the server is still starting, wait and try setup again.
+
+Setup creates the `rosterflow` realm, its three `rf-` department groups, and the `rosterflow-worker` service account. It gives the worker `manage-users`, `view-users`, `query-users`, and `query-groups` permissions in that realm. It also enables admin editing of custom user attributes so the account ownership markers can be saved.
+
+These permissions are broad within the realm. Review them before adapting this for a shared environment.
+
+## Connect the app
+
+In `.env`, set `RF_MODE=keycloak` and restart `npm start`. Demo and Keycloak modes have separate SQLite databases.
+
+Open http://127.0.0.1:8080/admin/ to inspect accounts. The development admin username is `rosterflow-admin`. Its password is the value of `RF_BOOTSTRAP_PASSWORD` in `.env`. The app uses the worker service account rather than this admin login.
+
+Existing realms and clients are reused by setup. Re-running it does not reset their credentials. If you lose `.env`, restore the original file; generating another one will not change passwords in an existing Docker volume.
+
+`docker compose stop` and `docker compose down` preserve the named data volume. Deleting the volume erases the lab's Keycloak accounts.
+
+## Check the integration
+
+1. Run the onboarding sample and inspect all three accounts and department groups in Keycloak.
+2. Import it again and check that no changes are proposed.
+3. Run the transfer/departure sample. Alex should be disabled, Morgan should belong to Operations, and Jordan should be unchanged.
+4. Stop Keycloak while applying a batch. Check the error, start it again, and approve a retry.
+5. Restart the app and check that the batch history is still there.
+
+The connector is tested against an HTTP test server. Docker startup, realm setup, and this walkthrough still need to be checked against a real Keycloak container.
+
+If an account was edited outside RosterFlow after a preview, make a new preview. If an operation partially finished or the app stopped mid-batch, inspect the real account before retrying. Retries reconcile current state; they do not undo earlier writes.
+
+## References
+
+- [Docker quickstart](https://www.keycloak.org/getting-started/getting-started-docker)
+- [Admin REST API](https://www.keycloak.org/docs-api/latest/rest-api/index.html)
+- [Administration guide](https://www.keycloak.org/docs/latest/server_admin/)
