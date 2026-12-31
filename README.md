@@ -32,6 +32,8 @@ This starts the container, waits for Keycloak, creates the local realm and worke
 
 The **Identity connection** panel should say **Keycloak connected · rosterflow realm**. Its account table reads directly from Keycloak. The **Open Keycloak users** link opens the same realm in the admin console, so you can verify each change there too.
 
+New accounts also receive a welcome email through the local Mailpit inbox. Employees verify their email and choose a password in Keycloak. For a full admin-to-employee test, follow [Enrollment](docs/enrollment.md).
+
 See [Keycloak setup](docs/keycloak.md) for credentials and troubleshooting, or follow the [demo walkthrough](docs/demo.md). Generated secrets and database files are excluded from Git.
 
 ## Roster format
@@ -55,7 +57,7 @@ Each employee has a separate result. If an operation fails, inspect the error an
 npm test
 ```
 
-The 28 tests cover CSV validation, approvals, repeat imports, transfers, offboarding, partial failures, recovery, persistence, the local HTTP API, and the Keycloak adapter. Adapter tests use a local HTTP test server.
+The 35 tests cover CSV validation, approvals, repeat imports, transfers, offboarding, partial failures, recovery, persistence, the local HTTP API, and the Keycloak adapter. Adapter tests use a local HTTP test server.
 
 A real Keycloak container and the browser layout have not been verified yet. The next check is to run both sample rosters against the local realm and confirm the account and group changes in Keycloak.
 
@@ -63,6 +65,6 @@ A real Keycloak container and the browser layout have not been verified yet. The
 
 This is a local development app. Approval comes from the person running it; separate requester and approver accounts are not implemented. Run one server process per database.
 
-Offboarding disables the Keycloak account, requests session logout, and removes managed department groups. It does not remove unrelated roles or guarantee that downstream apps immediately reject existing access tokens. New accounts also need a separate password or enrollment flow before employees can sign in.
+Offboarding disables the Keycloak account, requests session logout, and removes managed department groups. It does not remove unrelated roles or guarantee that downstream apps immediately reject existing access tokens. Welcome emails are captured locally in Mailpit. Real mailbox delivery needs a separately configured SMTP service.
 
 The audit history is stored in SQLite and is not tamper-proof. External API calls cannot be rolled back as a single transaction, so partial failures need review before retrying.

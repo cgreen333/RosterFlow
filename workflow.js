@@ -1,4 +1,5 @@
 import {randomUUID} from 'node:crypto';
+import {Enrollment} from './enrollment.js';
 import {parseRoster} from './csv.js';
 import {managedGroups,owned} from './providers.js';
 const snapshot=u=>u?JSON.stringify({id:u.id,enabled:u.enabled,email:u.email,firstName:u.firstName,lastName:u.lastName,attributes:u.attributes,groups:[...u.groups].sort()}):'null';
@@ -13,7 +14,7 @@ export function changes(r,u){
   if(!u.enabled)actions.push('Enable account');return actions;
 }
 export class Workflow {
-  constructor(db,provider){this.db=db;this.provider=provider;this.busy=false;
+  constructor(db,provider){this.db=db;this.provider=provider;this.busy=false;this.enrollment=provider.mode==='keycloak'?new Enrollment(db,provider):null;
     db.exec('PRAGMA busy_timeout=5000; CREATE TABLE IF NOT EXISTS batches(id TEXT PRIMARY KEY,data TEXT NOT NULL); CREATE TABLE IF NOT EXISTS events(seq INTEGER PRIMARY KEY,batch TEXT,at TEXT,event TEXT);');
   }
   save(b){this.db.prepare('INSERT INTO batches VALUES(?,?) ON CONFLICT(id) DO UPDATE SET data=excluded.data').run(b.id,JSON.stringify(b));}
@@ -23,8 +24,25 @@ export class Workflow {
   async preview(csv){
     const roster=parseRoster(csv),groups=await this.provider.groups();
     if(managedGroups.some(name=>groups.filter(g=>g.name===name).length!==1))throw Error('Create the three unique rf- department groups in your realm first');
-    const rows=[];for(const desired of roster){const current=await this.provider.read(desired);rows.push({desired,before:snapshot(current),actions:changes(desired,current),status:'pending',attempts:0});}
+    const rows=[];for(const desired of roster){const current=await this.provider.read(desired);const enroll=!!this.enrollment&&!current&&desired.status==='active';const actions=changes(desired,current);if(enroll)actions.push('Send welcome email');rows.push({desired,before:snapshot(current),actions,enroll,status:'pending',attempts:0});}
     const b={id:randomUUID(),mode:this.provider.mode,created:new Date().toISOString(),status:'preview',rows};this.save(b);this.event(b.id,'Preview created; no identity changes');return this.get(b.id);
+  }
+  async sendWelcome(employeeId,confirm){
+    if(confirm!=='SEND')throw Error('Confirm sending the welcome email');
+    if(!this.enrollment)throw Error('Connect Keycloak to send real enrollment emails');
+    if(this.busy)throw Error('Wait for the current batch to finish');
+    this.busy=true;
+    try{
+    for(const batch of this.list()){
+      if(batch.mode!==this.provider.mode)continue;
+      const row=batch.rows.find(row=>row.desired.employee_id===employeeId);
+      if(!row)continue;
+      const result=await this.enrollment.send(row.desired,{manual:true});
+      this.event(batch.id,employeeId+(result.sent?': local operator sent welcome email':': enrollment '+result.state));
+      return result;
+    }
+    throw Error('Employee not found in recent imports');
+    }finally{this.busy=false;}
   }
   async execute(id,confirm){
     if(confirm!=='APPLY')throw Error('Type APPLY to approve this batch');
@@ -42,7 +60,7 @@ export class Workflow {
           let current=await this.provider.read(row.desired);
           if(row.attempts===0&&snapshot(current)!==row.before)throw Error('Identity changed after preview; create a new preview');
           const remaining=changes(row.desired,current); // Check ownership again in case this is a retry.
-          if(!remaining.length && !(row.desired.status==='terminated'&&row.attempts>0)){row.status='done';delete row.error;this.event(id,row.desired.employee_id+': verified no changes');this.save(b);continue;}
+          if(!remaining.length && !row.enroll && !(row.desired.status==='terminated'&&row.attempts>0)){row.status='done';delete row.error;this.event(id,row.desired.employee_id+': verified no changes');this.save(b);continue;}
           row.status='running';row.attempts++;this.save(b);
           const r=row.desired;
           if(r.status==='terminated'){
@@ -59,6 +77,7 @@ export class Workflow {
           }
           const verified=await this.provider.read(r);
           if(changes(r,verified).length)throw Error('Post-change verification failed');
+          if(row.enroll&&this.enrollment){const invite=await this.enrollment.send(r);this.event(id,r.employee_id+(invite.sent?': welcome email accepted by Keycloak':': enrollment '+invite.state));}
           row.status='done';delete row.error;this.event(id,r.employee_id+': verified '+(row.actions.join(', ')||'no changes'));
         }catch(e){row.status='failed';row.error=e.message;this.event(id,row.desired.employee_id+': '+e.message);}
         this.save(b);

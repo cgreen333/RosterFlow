@@ -11,6 +11,11 @@ async function admin(path,method='GET',body){const res=await fetch(url+'/admin'+
 const exists=await fetch(url+'/admin/realms/rosterflow',{...options(),headers:{Authorization:'Bearer '+access_token}});
 if(exists.status===404)await admin('/realms','POST',{realm:'rosterflow',enabled:true,registrationAllowed:false});
 else if(!exists.ok)throw Error('Cannot inspect local realm');
+// Mail stays in the local inbox; no SMTP relay is configured.
+await admin('/realms/rosterflow','PUT',{
+  smtpServer:{host:'mailpit',port:'1025',from:'it@rosterflow.test',fromDisplayName:'RosterFlow IT',auth:'false',ssl:'false',starttls:'false'},
+  emailTheme:'rosterflow',verifyEmail:true,passwordPolicy:'length(12)'
+});
 const profile=await admin('/realms/rosterflow/users/profile');
 await admin('/realms/rosterflow/users/profile','PUT',{...profile,unmanagedAttributePolicy:'ADMIN_EDIT'});
 const groups=await admin('/realms/rosterflow/groups?max=1000');

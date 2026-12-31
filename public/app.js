@@ -33,10 +33,22 @@ async function refreshConnection(){
     $('keycloak-admin').hidden=!real;
     if(data.adminUrl)$('keycloak-admin').href=data.adminUrl;
     $('directory').replaceChildren();
-    for(const user of data.employees){const tr=document.createElement('tr');for(const value of [user.username+' · '+user.name,user.enabled?'Enabled':'Disabled',user.groups.join(', ')||'None']){const td=document.createElement('td');td.textContent=value;tr.append(td);}$('directory').append(tr);}
+    const enrollmentLabels={enrolled:'Setup complete',actions_pending:'Finish required actions in Keycloak',disabled:'Disabled',invited:'Welcome email sent',not_invited:'Not invited',delivery_unknown:'Check inbox before resending'};
+    $('mail-inbox').hidden=!real;$('employee-signin').hidden=!real;
+    if(data.signInUrl)$('employee-signin').href=data.signInUrl;
+    $('enrollment-help').textContent=real?'Emails are captured locally in Mailpit, not delivered to real inboxes. Open the welcome link to verify the address and choose a password, then test employee sign-in.':'Connect Keycloak to test real email enrollment. Demo mode does not send email.';
+    for(const user of data.employees){
+      const tr=document.createElement('tr');
+      for(const value of [user.username+' · '+user.name,user.enabled?'Enabled':'Disabled',user.groups.join(', ')||'None',enrollmentLabels[user.enrollment?.state]||'Keycloak required']){const td=document.createElement('td');td.textContent=value;tr.append(td);}
+      const action=document.createElement('td');
+      if(data.connected&&real&&user.enrollment?.canSend){const button=document.createElement('button');button.className='secondary';button.textContent=user.enrollment.state==='not_invited'?'Send welcome email':'Send another email';button.onclick=()=>run(async()=>{if(!window.confirm('Send an enrollment email to '+user.email+'? The local test setup captures it in Mailpit.'))return;button.disabled=true;try{const result=await api('/api/employees/'+encodeURIComponent(user.employeeId)+'/enroll',{confirm:'SEND'});await history();message(result.sent?'Welcome email accepted by Keycloak. Open the local email inbox.':'No email sent: this account already has a password or completed setup.');}finally{button.disabled=false;}});action.append(button);}
+      else action.textContent='—';tr.append(action);$('directory').append(tr);
+    }
     $('directory-help').textContent=!data.connected?'Accounts could not be checked. No simulated fallback is used.':data.employees.length?(real?'Read directly from Keycloak. Open its admin console to verify the same accounts.':'These accounts are stored in the local simulator.'):'No managed accounts found for recent imports. Run the onboarding sample first.';
     $('checked-at').textContent='Checked '+new Date(data.checkedAt).toLocaleTimeString();
-  }catch(error){$('connection-state').textContent='Connection check failed';$('connection-help').textContent=error.message;$('directory').replaceChildren();$('keycloak-admin').hidden=true;$('directory-help').textContent='Previous account results cleared. Check the connection again.';}
+  }catch(error){$('connection-state').textContent='Connection check failed';$('connection-help').textContent=error.message;$('directory').replaceChildren();$('keycloak-admin').hidden=true;$('mail-inbox').hidden=true;$('employee-signin').hidden=true;$('directory-help').textContent='Previous account results cleared. Check the connection again.';}
   finally{$('refresh-connection').disabled=false;}
 }
 $('refresh-connection').onclick=refreshConnection;
+
+$('enrollment-sample').onclick=()=>{invalidate();$('csv').value=header+'2001,Jamie,Kim,jamie@example.test,Engineering,active\n';message('Enrollment sample loaded. Preview and approve to create Jamie and send a local welcome email.');};

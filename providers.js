@@ -40,7 +40,12 @@ export class KeycloakProvider {
     const groups=[];for(let first=0;;first+=100){const page=await this.call(`/users/${encodeURIComponent(u.id)}/groups?first=${first}&max=100`);groups.push(...page.map(g=>g.name));if(page.length<100)break;}
     return {...u,groups};
   }
-  async create(r){await this.call('/users','POST',{username:username(r),enabled:false,firstName:r.first_name,lastName:r.last_name,email:r.email,attributes:{managedBy:['rosterflow'],employeeId:[r.employee_id]}});}
+  async create(r){await this.call('/users','POST',{username:username(r),enabled:false,firstName:r.first_name,lastName:r.last_name,email:r.email,emailVerified:false,requiredActions:['VERIFY_EMAIL','UPDATE_PASSWORD'],attributes:{managedBy:['rosterflow'],employeeId:[r.employee_id]}});}
+  async credentials(userId){return this.call('/users/'+encodeURIComponent(userId)+'/credentials');}
+  async sendEnrollment(userId){
+    const query=new URLSearchParams({lifespan:'1800',client_id:'account-console',redirect_uri:`${this.url}/realms/${this.realm}/account/`});
+    await this.call(`/users/${encodeURIComponent(userId)}/execute-actions-email?${query}`,'PUT',['VERIFY_EMAIL','UPDATE_PASSWORD']);
+  }
   async update(r,patch){const u=await this.read(r);if(!owned(u,r))throw Error('Identity ownership changed');await this.call('/users/'+encodeURIComponent(u.id),'PUT',patch);}
   async group(r,g,add){const u=await this.read(r);if(!owned(u,r))throw Error('Identity ownership changed');await this.call(`/users/${encodeURIComponent(u.id)}/groups/${encodeURIComponent(g.id)}`,add?'PUT':'DELETE');}
   async logout(r){const u=await this.read(r);if(!owned(u,r))throw Error('Identity ownership changed');await this.call(`/users/${encodeURIComponent(u.id)}/logout`,'POST');}

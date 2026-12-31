@@ -72,3 +72,7 @@ Recent Keycloak releases require custom Admin API clients to have the built-in `
 If setup reached its final worker check and failed with HTTP 401, pull the latest code and rerun `npm run keycloak`. It repairs the existing client and obtains a fresh token. Keep your `.env` and Docker volume; credentials and employee accounts do not need to be reset.
 
 Reference: [Keycloak's Admin API audience requirement](https://www.keycloak.org/docs/latest/upgrading/).
+
+## Welcome emails
+
+`npm run keycloak` also starts Mailpit and configures the dedicated realm to send mail to it. Open http://127.0.0.1:8025 to read local welcome emails. The SMTP port is available only inside the Docker network. Follow the [enrollment walkthrough](enrollment.md) to verify an address, set a password, and test employee sign-in.

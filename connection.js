@@ -8,6 +8,8 @@ export async function inspectConnection(flow) {
     checkedAt: new Date().toISOString(),
     realm: provider.mode === 'keycloak' ? provider.realm : null,
     adminUrl: provider.mode === 'keycloak' ? `${provider.url}/admin/master/console/#/${provider.realm}/users` : null,
+    mailUrl: provider.mode === 'keycloak' ? 'http://127.0.0.1:8025' : null,
+    signInUrl: provider.mode === 'keycloak' ? `${provider.url}/realms/${provider.realm}/account/` : null,
     groups: [],
     employees: [],
   };
@@ -26,7 +28,7 @@ export async function inspectConnection(flow) {
     for (const employee of [...employees.values()].slice(0, 100)) {
       const user = await provider.read(employee);
       if (!user || !owned(user, employee)) continue;
-      result.employees.push({employeeId: employee.employee_id, username: username(employee), name: `${user.firstName} ${user.lastName}`, enabled: user.enabled, groups: user.groups.filter(g => managedGroups.includes(g))});
+      result.employees.push({employeeId: employee.employee_id, username: username(employee), name: `${user.firstName} ${user.lastName}`, enabled: user.enabled, email: user.email, groups: user.groups.filter(g => managedGroups.includes(g)), enrollment: flow.enrollment ? await flow.enrollment.inspect(employee,user) : null});
     }
     result.connected = true;
   } catch (error) {

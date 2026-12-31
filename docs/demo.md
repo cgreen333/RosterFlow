@@ -53,3 +53,7 @@ A useful description after completing the walkthrough is:
 It is a local integration project. Separate approver authentication, account enrollment, and downstream application access are still outside its current scope.
 
 The real-container walkthrough needs to be completed on a machine with Docker; the automated connector tests use an HTTP test server. Record the results you observe rather than treating the tests as proof that the container setup has already been verified.
+
+## Employee enrollment
+
+New accounts now receive welcome emails in the [local inbox](http://127.0.0.1:8025). To show password setup and employee sign-in, follow the [enrollment walkthrough](enrollment.md). Use a private window for the employee session and keep the IT workbench in your regular window.

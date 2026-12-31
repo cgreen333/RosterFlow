@@ -23,6 +23,8 @@ export function makeServer(flow){
       let raw='';for await(const chunk of req){raw+=chunk;if(Buffer.byteLength(raw)>70000)return send(413,{error:'Upload too large'});}
       const body=JSON.parse(raw);
       if(url.pathname==='/api/preview')return send(200,await flow.preview(body.csv));
+      const employee=url.pathname.match(/^\/api\/employees\/([a-z0-9_-]{1,40})\/enroll$/);
+      if(employee)return send(200,await flow.sendWelcome(employee[1],body.confirm));
       const match=url.pathname.match(/^\/api\/batches\/([a-f0-9-]{36})\/execute$/);
       if(match)return send(200,await flow.execute(match[1],body.confirm));
       return send(404,{error:'Not found'});
