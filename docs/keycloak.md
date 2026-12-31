@@ -75,4 +75,4 @@ Reference: [Keycloak's Admin API audience requirement](https://www.keycloak.org/
 
 ## Welcome emails
 
-`npm run keycloak` also starts Mailpit and configures the dedicated realm to send mail to it. Open http://127.0.0.1:8025 to read local welcome emails. The SMTP port is available only inside the Docker network. Follow the [enrollment walkthrough](enrollment.md) to verify an address, set a password, and test employee sign-in.
+`npm run try` and `npm run keycloak` also start Mailpit and configures the dedicated realm to send mail to it. Open http://127.0.0.1:8025 to read local welcome emails. The SMTP port is available only inside the Docker network. Follow the [enrollment walkthrough](enrollment.md) to verify an address, set a password, and test employee sign-in.

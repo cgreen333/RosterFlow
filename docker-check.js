@@ -1,12 +1,22 @@
 import { spawnSync } from 'node:child_process';
+import { existsSync } from 'node:fs';
+import { win32 } from 'node:path';
 
 function detail(result) {
   return String(result.stderr || result.stdout || '').trim().slice(-2000);
 }
 
-export function checkDocker(run = spawnSync) {
+export function checkDocker(run = spawnSync, {platform=process.platform,env=process.env,exists=existsSync}={}) {
   const options = {encoding: 'utf8', timeout: 20000, maxBuffer: 1024 * 1024};
-  const info = run('docker', ['info', '--format', '{{json .}}'], options);
+  let command='docker';
+  let info = run(command, ['info', '--format', '{{json .}}'], options);
+  if(info.error?.code==='ENOENT' && platform==='win32'){
+    const candidates=[];
+    if(env.LOCALAPPDATA)candidates.push(win32.join(env.LOCALAPPDATA,'Programs','DockerDesktop','resources','bin','docker.exe'));
+    if(env.ProgramFiles)candidates.push(win32.join(env.ProgramFiles,'Docker','Docker','resources','bin','docker.exe'));
+    const installed=candidates.find(path=>exists(path));
+    if(installed){command=installed;info=run(command,['info','--format','{{json .}}'],options);}
+  }
   if (info.error?.code === 'ENOENT') {
     throw Error('The docker command was not found in this terminal. If Docker Desktop is installed, close and reopen the terminal so it picks up PATH, then try again. Otherwise install Docker Desktop first.');
   }
@@ -27,9 +37,9 @@ export function checkDocker(run = spawnSync) {
   if (server.OSType !== 'linux' || !server.ServerVersion) {
     throw Error('Docker did not report a Linux engine and server version. Run docker info directly and check its server section.');
   }
-  const compose = run('docker', ['compose', 'version', '--short'], options);
+  const compose = run(command, ['compose', 'version', '--short'], options);
   if (compose.error || compose.status !== 0) {
     throw Error(`Docker is running, but Docker Compose is unavailable. Check that Docker Desktop includes the Compose plugin.\n\n${compose.error?.message || detail(compose) || 'docker compose version failed'}`);
   }
-  return {version: server.ServerVersion, os: server.OSType};
+  return {version: server.ServerVersion, os: server.OSType, command};
 }

@@ -1,87 +1,88 @@
 # RosterFlow
 
-Import an employee roster, review the account changes, and apply them to Keycloak. RosterFlow handles new hires, department transfers, and departures, with a record of what succeeded and what needs another attempt.
+A local IT automation project for onboarding employees, changing department access, and offboarding accounts. Import a CSV, review the plan, and approve it. RosterFlow applies the changes in Keycloak and can send batch results to a real Slack channel.
 
-It runs locally with Node.js and SQLite. Demo mode works without a Keycloak server.
+New employees receive a welcome email in a local test inbox. They follow a Keycloak link to verify their address, choose a password, and sign in. Passwords never pass through RosterFlow.
 
-## Run locally
+## Try it on your computer
 
-Requires Node.js 24 or newer.
+Install [Node.js 24 or newer](https://nodejs.org/) and [Docker Desktop](https://www.docker.com/products/docker-desktop/). Start Docker Desktop and wait for its Linux engine to be ready.
+
+Download this repository with **Code → Download ZIP**, extract it, and open a terminal in the folder containing `package.json`. Or use Git:
 
 ```sh
 git clone https://github.com/cgreen333/RosterFlow.git
 cd RosterFlow
-npm start
 ```
 
-Open [localhost:3000](http://127.0.0.1:3000). There are no packages to install.
-
-The Import roster page starts with three sample employees. CSV editing and sample rosters are available in expandable sections. Preview the roster, review the changes, then type `APPLY` to run it. Importing the same roster again should show no changes. The transfer/departure sample moves Morgan to Operations and disables Alex's account.
-
-Demo accounts and batch history are saved in `rosterflow-demo.db` between restarts. The header shows which mode is running.
-
-## Using Keycloak
-
-With Docker Desktop running:
+Run:
 
 ```sh
-npm run keycloak
+npm run try
 ```
 
-This starts the container, waits for Keycloak, creates the local realm and worker account, and changes `.env` to use Keycloak. Stop any running RosterFlow process with Ctrl+C, then run `npm start` again.
+The launcher generates local secrets if needed, starts Keycloak and Mailpit, prepares the realm and worker account, and starts RosterFlow. The first run downloads container images and can take a few minutes. Existing accounts, credentials, and history are kept on later runs.
 
-The **Identity connection** panel should say **Keycloak connected · rosterflow realm**. Its account table reads directly from Keycloak. The **Open Keycloak users** link opens the same realm in the admin console, so you can verify each change there too.
+Open [RosterFlow](http://127.0.0.1:3000). On Windows, you can also double-click `start-windows.cmd` after extracting the project. There are no npm dependencies to install and no hosting account is needed.
 
-New accounts also receive a welcome email through the local Mailpit inbox. Employees verify their email and choose a password in Keycloak. For a full admin-to-employee test, follow [Enrollment](docs/enrollment.md).
+## Five-minute walkthrough
 
-See [Keycloak setup](docs/keycloak.md) for credentials and troubleshooting, or follow the [demo walkthrough](docs/demo.md). Generated secrets and database files are excluded from Git.
+1. In **Import roster**, expand **Try a sample roster** and choose **Email enrollment**.
+2. Preview Jamie's account and group changes, type `APPLY`, then approve them.
+3. Open [Mailpit](http://127.0.0.1:8025) and find Jamie's welcome email. It is captured locally, not delivered to an outside mailbox.
+4. Open the email's setup link in a private browser window. Verify the address and choose a password of at least 12 characters.
+5. Sign in at the [employee account page](http://127.0.0.1:8080/realms/rosterflow/account/) as `employee-2001`. Refresh Employees in RosterFlow to check enrollment status.
+6. Connect your own Slack test channel using the [Slack guide](docs/slack.md), then run a batch and check the notification and delivery record.
 
-## Roster format
+Importing the same roster again should propose no changes. The other samples demonstrate three new hires, a department transfer, and a departure. The [full walkthrough](docs/try-it.md) includes verification and recovery exercises.
+
+## Tools and scope
+
+| Tool | What the project actually does |
+| --- | --- |
+| Keycloak | Creates real local users, reconciles department groups, disables accounts, sends enrollment links, and handles employee sign-in |
+| Slack | Posts summaries to an authorized test channel through an incoming webhook, tracks delivery, and supports manual retries |
+| Mailpit | Captures the actual SMTP messages from Keycloak so enrollment can be tested without an email provider |
+| Node.js and SQLite | Run the local UI/API and persist batches, audit events, and delivery state |
+| Docker Compose | Starts the local identity provider and mail inbox |
+
+Slack is one of the platforms named in the Serval Automation Engineer posting. Jira and ServiceNow are possible next integrations; they are not implemented here. Keycloak demonstrates identity and provisioning concepts without requiring access to a company tenant.
+
+## Stopping and restarting
+
+Press Ctrl+C to stop RosterFlow. Its database files and Docker volumes keep the data. Use `npm run try` to start again, or `npm start` if the services are already running.
+
+To stop the containers too, use Docker Desktop or run `docker compose stop`. Do not delete the volumes unless you intend to erase your test accounts and inbox.
+
+The Keycloak admin console is at http://127.0.0.1:8080/admin/. The username is `rosterflow-admin`; the password is the value of `RF_BOOTSTRAP_PASSWORD` in your generated `.env` file. Keep that file private.
+
+## Troubleshooting
+
+```sh
+npm run doctor
+```
+
+This checks Node, Docker/Compose, local configuration, and the three local services. It does not display secrets or send a Slack message. The launcher also checks the standard Docker Desktop install locations on Windows when `docker` is missing from PATH.
+
+A missing Slack webhook is optional: Keycloak, enrollment, and the rest of the walkthrough still work. A real Slack delivery requires your own workspace/app authorization. See [Keycloak setup](docs/keycloak.md) for startup errors.
+
+## CSV format
 
 ```csv
 employee_id,first_name,last_name,email,department,status
 1001,Alex,Rivera,alex@example.test,Operations,active
 ```
 
-Use the exact header above. Employee IDs stay the same when names or email addresses change. Supported departments are `Operations`, `Engineering`, and `Finance`; status is `active` or `terminated`. Imports are limited to 100 employees and 64 KB.
+Use the exact header. Departments are `Operations`, `Engineering`, or `Finance`; status is `active` or `terminated`. IDs remain stable when names or emails change. Imports are limited to 100 employees and 64 KB.
 
-Leaving someone out of a CSV does nothing to their account. Offboarding requires an explicit `terminated` row. Department transfers replace RosterFlow's department group and preserve unrelated memberships. The app only changes accounts it created and can identify through its ownership attributes.
+Missing rows never disable an account. Transfers replace managed department groups and preserve unrelated groups. Only accounts carrying RosterFlow's ownership attributes can be changed.
 
-## Failed imports
+## Tests and limits
 
-Each employee has a separate result. If an operation fails, inspect the error and audit history, fix the cause, and approve a retry. The retry checks the current account state and skips employees that already finished. A preview becomes invalid after one hour; account changes made before its first execution also require a fresh preview.
+Run `npm test`. The 45 tests cover policy checks, CSV parsing, approval, repeated imports, transfers, offboarding, enrollment, notification recovery, persistence, chart counts, and UI interactions. External APIs use test doubles. The full Docker/browser/Slack walkthrough still needs verification on a machine with those services; test success alone does not prove live delivery or sign-in.
 
-## Tests
+The app is intended for one local operator using fictional data. It has no multi-user admin authentication. Use one process per database and keep it on your computer.
 
-```sh
-npm test
-```
+Offboarding disables Keycloak access and requests session logout, but does not guarantee immediate invalidation of every downstream access token. External API calls cannot be rolled back as one transaction, and the SQLite audit is not tamper-proof. Uncertain email or Slack delivery requires review before retrying.
 
-The 44 tests cover CSV validation, approvals, repeat imports, transfers, offboarding, partial failures, recovery, persistence, the local HTTP API, and the Keycloak adapter. Adapter tests use a local HTTP test server.
-
-A real Keycloak container and the browser layout have not been verified yet. The next check is to run both sample rosters against the local realm and confirm the account and group changes in Keycloak.
-
-## Current limits
-
-This is a local development app. Approval comes from the person running it; separate requester and approver accounts are not implemented. Run one server process per database.
-
-Offboarding disables the Keycloak account, requests session logout, and removes managed department groups. It does not remove unrelated roles or guarantee that downstream apps immediately reject existing access tokens. Welcome emails are captured locally in Mailpit. Real mailbox delivery needs a separately configured SMTP service.
-
-The audit history is stored in SQLite and is not tamper-proof. External API calls cannot be rolled back as a single transaction, so partial failures need review before retrying.
-
-## Workspace
-
-- **Import roster:** upload or edit a CSV, preview the plan, then approve it. A four-step indicator follows the import through enrollment.
-- **Employees:** search accounts from recent imports, filter by account or enrollment status, and send welcome emails. Counts use the current provider response.
-- **Activity:** open previous batches to review their results, retry failures, or inspect the execution log.
-- **Connection:** check Keycloak and find the local setup instructions.
-
-The UI test exercises navigation, approval confirmation, edited-roster invalidation, employee filters, email actions, and failed refreshes with a DOM test double. It does not replace a rendered browser check.
-
-The Employees page includes an enrollment ring, managed-department bars, and an enabled/disabled account breakdown. All charts use the current provider snapshot of recent imports. Legend buttons filter the directory; chart totals remain tied to the full snapshot. There is no historical enrollment trend because that data is not collected yet.
-
-## Slack and hosting
-
-Connect a real test channel using the [Slack setup guide](docs/slack.md). Batch summaries have persistent delivery status and manual recovery; a notification failure does not undo account changes. The webhook remains server-side in `.env`.
-
-The app is still local. The [deployment notes](docs/deployment.md) describe the private admin hosting requirements and the work needed before publishing a public demo.
+More detail: [Enrollment](docs/enrollment.md) · [Slack](docs/slack.md) · [Keycloak](docs/keycloak.md)

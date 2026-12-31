@@ -12,7 +12,7 @@ try {
   const docker = checkDocker();
   console.log(`Docker ${docker.version} · Linux engine ready`);
   if (!existsSync('.env')) run(process.execPath, ['configure.js'], 'Could not create .env.');
-  run('docker', ['compose', 'up', '-d'], 'Could not start Keycloak. Check docker compose logs keycloak.');
+  run(docker.command, ['compose', 'up', '-d'], 'Could not start Keycloak. Check docker compose logs keycloak.');
   console.log('Waiting for Keycloak…');
   let ready = false;
   for (let attempt = 0; attempt < 60; attempt++) {

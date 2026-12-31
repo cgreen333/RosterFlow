@@ -26,7 +26,18 @@ test('missing Compose reports the plugin error',()=>{
 test('healthy Linux engine and Compose pass the check',()=>{
  const calls=[];
  const result=checkDocker((command,args,options)=>{calls.push({command,args,options});return calls.length===1?healthy:{status:0,stdout:'test-compose'};});
- assert.deepEqual(result,{version:'test-version',os:'linux'});
+ assert.deepEqual(result,{version:'test-version',os:'linux',command:'docker'});
  assert.deepEqual(calls[1].args,['compose','version','--short']);
  assert.equal(calls[0].options.timeout,20000);
+});
+
+test('Windows finds Docker Desktop outside PATH and uses that executable for Compose',()=>{
+ const binary='C:\\Users\\test\\AppData\\Local\\Programs\\DockerDesktop\\resources\\bin\\docker.exe';
+ const commands=[];
+ const result=checkDocker((command,args)=>{
+  commands.push(command);
+  if(command==='docker')return {error:{code:'ENOENT'}};
+  return args[0]==='info'?healthy:{status:0,stdout:'compose'};
+ },{platform:'win32',env:{LOCALAPPDATA:'C:\\Users\\test\\AppData\\Local'},exists:path=>path===binary});
+ assert.equal(result.command,binary);assert.deepEqual(commands,['docker',binary,binary]);
 });

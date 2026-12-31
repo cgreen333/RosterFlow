@@ -10,7 +10,9 @@
     "start": "node --env-file-if-exists=.env server.js",
     "test": "node --test",
     "setup": "node --env-file=.env setup.js",
-    "keycloak": "node start-keycloak.js"
+    "keycloak": "node start-keycloak.js",
+    "try": "node try.js",
+    "doctor": "node doctor.js"
   },
   "description": "Preview and apply employee account changes from a CSV roster.",
   "repository": {
