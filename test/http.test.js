@@ -47,3 +47,18 @@ test('welcome-email HTTP action requires explicit confirmation and records the o
    assert(flow.get(batch.id).audit.some(e=>e.event.includes('local operator sent welcome email')));
  }finally{await close(server);db.close();}
 });
+
+test('Jira sync requires local approval and never invokes provisioning',async()=>{
+ const db=new DatabaseSync(':memory:'),flow=new Workflow(db,new DemoProvider(db));
+ const batch=await flow.preview(csv);let syncs=0;
+ flow.jira={configured:true,status:()=>({configured:true,followups:[]}),track:async(b,options)=>{assert.equal(b.id,batch.id);assert.equal(options.manual,true);syncs++;return {configured:true,followups:[]};}};
+ const server=makeServer(flow),url=await listen(server);
+ try {
+  const endpoint=url+`/api/jira/${batch.id}/sync`,headers={'Content-Type':'application/json','X-RosterFlow':'local'};
+  assert.equal((await fetch(endpoint,{method:'POST',body:JSON.stringify({confirm:'TRACK'})})).status,403);
+  assert.equal((await fetch(endpoint,{method:'POST',headers,body:JSON.stringify({confirm:'yes'})})).status,400);
+  assert.equal(syncs,0);
+  assert.equal((await fetch(endpoint,{method:'POST',headers,body:JSON.stringify({confirm:'TRACK'})})).status,200);
+  assert.equal(syncs,1);assert.equal(flow.busy,false);assert.equal(flow.get(batch.id).status,'preview');
+ }finally{await close(server);db.close();}
+});

@@ -12,7 +12,8 @@
     "setup": "node --env-file=.env setup.js",
     "keycloak": "node start-keycloak.js",
     "try": "node try.js",
-    "doctor": "node doctor.js"
+    "doctor": "node doctor.js",
+    "jira:check": "node --env-file-if-exists=.env jira-check.js"
   },
   "description": "Preview and apply employee account changes from a CSV roster.",
   "repository": {

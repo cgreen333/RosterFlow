@@ -1,6 +1,6 @@
 # RosterFlow
 
-A local IT automation project for onboarding employees, changing department access, and offboarding accounts. Import a CSV, review the plan, and approve it. RosterFlow applies the changes in Keycloak and can send batch results to a real Slack channel.
+A local IT automation project for onboarding employees, changing department access, and offboarding accounts. Import a CSV, review the plan, and approve it. RosterFlow applies the changes in Keycloak can send batch results to a real Slack channel, and creates Jira follow-ups when provisioning needs review.
 
 New employees receive a welcome email in a local test inbox. They follow a Keycloak link to verify their address, choose a password, and sign in. Passwords never pass through RosterFlow.
 
@@ -42,11 +42,12 @@ Importing the same roster again should propose no changes. The other samples dem
 | --- | --- |
 | Keycloak | Creates real local users, reconciles department groups, disables accounts, sends enrollment links, and handles employee sign-in |
 | Slack | Posts summaries to an authorized test channel through an incoming webhook, tracks delivery, and supports manual retries |
+| Jira Cloud | Creates a task for a batch that needs review, links it in the app, and updates the same task after recovery |
 | Mailpit | Captures the actual SMTP messages from Keycloak so enrollment can be tested without an email provider |
 | Node.js and SQLite | Run the local UI/API and persist batches, audit events, and delivery state |
 | Docker Compose | Starts the local identity provider and mail inbox |
 
-Slack is one of the platforms named in the Serval Automation Engineer posting. Jira and ServiceNow are possible next integrations; they are not implemented here. Keycloak demonstrates identity and provisioning concepts without requiring access to a company tenant.
+Slack and Jira are platforms named in the Serval Automation Engineer posting. ServiceNow is not implemented here. Keycloak demonstrates identity and provisioning concepts without requiring access to a company tenant.
 
 ## Stopping and restarting
 
@@ -79,10 +80,12 @@ Missing rows never disable an account. Transfers replace managed department grou
 
 ## Tests and limits
 
-Run `npm test`. The 45 tests cover policy checks, CSV parsing, approval, repeated imports, transfers, offboarding, enrollment, notification recovery, persistence, chart counts, and UI interactions. External APIs use test doubles. The full Docker/browser/Slack walkthrough still needs verification on a machine with those services; test success alone does not prove live delivery or sign-in.
+Run `npm test`. The 52 tests cover policy checks, CSV parsing, approval, repeated imports, transfers, offboarding, enrollment, notification recovery, Jira reconciliation and HTTP confirmation, persistence, chart counts, and UI interactions. External APIs use test doubles. The full Docker/browser/Slack/Jira walkthrough still needs verification on a machine with those services; test success alone does not prove live delivery or sign-in.
 
 The app is intended for one local operator using fictional data. It has no multi-user admin authentication. Use one process per database and keep it on your computer.
 
 Offboarding disables Keycloak access and requests session logout, but does not guarantee immediate invalidation of every downstream access token. External API calls cannot be rolled back as one transaction, and the SQLite audit is not tamper-proof. Uncertain email or Slack delivery requires review before retrying.
 
-More detail: [Enrollment](docs/enrollment.md) · [Slack](docs/slack.md) · [Keycloak](docs/keycloak.md)
+Connect Jira with the [Jira setup guide](docs/jira.md). This is optional and uses your own test site; the local account workflow works without it.
+
+More detail: [Jira](docs/jira.md) · [Enrollment](docs/enrollment.md) · [Slack](docs/slack.md) · [Keycloak](docs/keycloak.md)

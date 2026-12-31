@@ -11,7 +11,7 @@ const paneCopy = {
 };
 const labels = {preview:'Awaiting approval',running:'Applying changes',complete:'Verified',needs_review:'Needs attention',pending:'Planned',done:'Verified',failed:'Failed'};
 const enrollmentLabels = {enrolled:'Setup complete',actions_pending:'Actions pending',disabled:'Disabled',invited:'Email sent',not_invited:'Not invited',delivery_unknown:'Delivery uncertain'};
-let selected = null, busy = false, directoryData = null;
+let selected = null, busy = false, directoryData = null, jiraConfigured = false;
 $('csv').value = onboarding;
 
 function node(tag, text, className) {
@@ -82,6 +82,7 @@ function render(batch) {
   for(const event of batch.audit){$('audit').append(node('li',new Date(event.at).toLocaleTimeString()+' · '+event.event));}
   $('approval').hidden=batch.status==='complete';$('completion').hidden=batch.status!=='complete';
   $('confirm').value='';$('execute').textContent=batch.status==='needs_review'?'Approve retry':'Approve & apply';
+  $('jira-track-batch').hidden=!jiraConfigured||batch.status!=='needs_review';
   stage(batch.status==='complete'?4:2);updateApproval();
 }
 async function history() {
@@ -96,7 +97,7 @@ async function history() {
     button.onclick=()=>{render(batch);showPane('import');$('review-title').focus();};$('history').append(button);
   }
   if(!data.batches.length)$('history').append(node('p','Your import history will appear here after your first preview.','empty'));
-  await refreshConnection();await refreshSlack();
+  await refreshConnection();await refreshSlack();await refreshJira();
 }
 async function run(fn) {
   if(busy)return;busy=true;
@@ -218,3 +219,32 @@ async function refreshSlack(){
 }
 $('refresh-slack').onclick=refreshSlack;
 refreshSlack();
+
+async function syncJira(batchId){
+  if(!window.confirm('Create or reconcile a Jira follow-up for this batch? Employee details stay in RosterFlow.'))return;
+  await api('/api/jira/'+batchId+'/sync',{confirm:'TRACK'});await refreshJira();
+  message('Jira follow-up checked. Review its state under Connection.');
+}
+$('jira-track-batch').onclick=()=>run(async()=>{if(selected)await syncJira(selected.id);});
+async function refreshJira(){
+  $('refresh-jira').disabled=true;
+  try{
+    const data=await api('/api/jira');jiraConfigured=data.configured;
+    $('jira-state').textContent=data.error|| (data.configured?'Jira configured · ticket creation is confirmed only after the API accepts it':'Not configured · optional personal Jira test project');
+    $('jira-followups').replaceChildren();
+    for(const item of data.followups){
+      const row=node('div',undefined,'slack-delivery'),info=node('div','Batch '+item.batch_id.slice(0,8)+' · '+item.state.replaceAll('_',' '));
+      info.append(node('small',item.updated_at));if(item.error)info.append(node('small',item.error));
+      info.append(node('small','Jira label: '+item.label));
+      if(item.next_attempt>Date.now())info.append(node('small','Retry after '+new Date(item.next_attempt).toLocaleString()));
+      if(item.url){const link=node('a',item.issue_key+' ↗');link.href=item.url;link.target='_blank';link.rel='noopener noreferrer';info.append(link);}
+      row.append(info);
+      if(data.configured){const button=node('button',item.issue_key?'Sync follow-up':'Check / retry','secondary');button.disabled=Date.now()<item.next_attempt;button.onclick=()=>run(()=>syncJira(item.batch_id));row.append(button);}
+      $('jira-followups').append(row);
+    }
+    $('jira-track-batch').hidden=!jiraConfigured||!selected||selected.status!=='needs_review';
+  }catch(error){jiraConfigured=false;$('jira-state').textContent='Jira status unavailable';$('jira-followups').replaceChildren();$('jira-track-batch').hidden=true;}
+  finally{$('refresh-jira').disabled=false;}
+}
+$('refresh-jira').onclick=refreshJira;
+refreshJira();

@@ -30,6 +30,10 @@ Check the actual channel and the delivery list under Connection. A configured we
 
 The integration uses outbound HTTPS, so a local computer can notify Slack without a publicly hosted app or incoming network tunnel. This is a notification integration, not Slack user provisioning or interactive approval.
 
+## Track follow-ups in Jira
+
+Connect your own Jira test project using the [Jira guide](jira.md). A batch that finishes with employee failures creates a task automatically. The Connection page shows its link and sync status. Fix the provisioning problem and retry the batch; RosterFlow updates that task with the recovered result. Closing the task remains an admin decision.
+
 ## Recover from a failure
 
 Stop Mailpit in Docker Desktop and provision a fresh fictional employee. The account may be created while its welcome email fails. Check the error and actual account state. Start Mailpit again, check whether a message arrived, then explicitly resend if needed and approve the batch retry.
