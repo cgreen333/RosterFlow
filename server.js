@@ -14,7 +14,7 @@ export function makeServer(flow){
       if(req.method==='GET'){
         if(url.pathname==='/api/connection')return send(200,await inspectConnection(flow));
         if(url.pathname==='/api/batches')return send(200,{mode:flow.provider.mode,batches:flow.list()});
-        const files={'/':'index.html','/app.js':'app.js','/style.css':'style.css'};
+        const files={'/':'index.html','/app.js':'app.js','/charts.js':'charts.js','/style.css':'style.css'};
         if(files[url.pathname]){const type=url.pathname.endsWith('.js')?'text/javascript':url.pathname.endsWith('.css')?'text/css':'text/html';return send(200,await readFile(new URL('./public/'+files[url.pathname],import.meta.url)),type);}
         return send(404,{error:'Not found'});
       }

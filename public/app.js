@@ -131,10 +131,6 @@ $('refresh-history').onclick=()=>run(history);
 function drawDirectory() {
   const data=directoryData;
   const users=data?.connected?data.employees:[];
-  $('stat-total').textContent=data?.connected?users.length:'—';
-  $('stat-active').textContent=data?.connected?users.filter(user=>user.enabled).length:'—';
-  $('stat-enrolled').textContent=data?.connected?users.filter(user=>user.enrollment?.state==='enrolled').length:'—';
-  $('stat-pending').textContent=data?.connected?users.filter(user=>user.enabled&&user.enrollment&&user.enrollment.state!=='enrolled').length:'—';
   const query=$('employee-search').value.trim().toLowerCase(),filter=$('employee-filter').value;
   const matches=users.filter(user=>{
     const match=filter==='all'||filter==='enabled'&&user.enabled||filter==='disabled'&&!user.enabled||filter==='enrolled'&&user.enrollment?.state==='enrolled'||filter==='pending'&&user.enabled&&user.enrollment&&user.enrollment.state!=='enrolled';
@@ -168,7 +164,7 @@ async function refreshConnection() {
   if(checking)return;checking=true;
   $('refresh-connection').disabled=true;$('refresh-directory').disabled=true;
   try {
-    const data=await api('/api/connection');directoryData=data;
+    const data=await api('/api/connection');directoryData=data;window.RosterCharts.render(data);
     const real=data.mode==='keycloak';
     $('connection-state').textContent=data.connected?(real?'Keycloak connected · rosterflow realm':'Demo mode · simulated accounts'):'Identity provider unavailable';
     $('connection-state').className=data.connected&&real?'connected':'';
@@ -183,7 +179,7 @@ async function refreshConnection() {
     $('directory-help').textContent=data.connected?(real?'Live Keycloak data · accounts from recent imports only':'Simulated accounts · recent imports only'):'Accounts unavailable. No simulated fallback is used.';
     $('checked-at').textContent='Checked '+new Date(data.checkedAt).toLocaleTimeString();drawDirectory();
   }catch(error){
-    directoryData=null;drawDirectory();$('connection-state').textContent='Connection check failed';$('connection-help').textContent=error.message;
+    directoryData=null;window.RosterCharts.render(null);drawDirectory();$('connection-state').textContent='Connection check failed';$('connection-help').textContent=error.message;
     $('connection-pill').textContent='Connection unavailable';$('connection-pill').className='badge error';
     ['keycloak-admin','mail-inbox','employee-signin'].forEach(id=>{$(id).hidden=true;});
     $('directory-help').textContent='Previous results cleared. Refresh to try again.';$('checked-at').textContent='';
@@ -192,3 +188,9 @@ async function refreshConnection() {
 $('refresh-connection').onclick=refreshConnection;
 $('refresh-directory').onclick=refreshConnection;
 stage(1);history().catch(error=>message(error.message,true));
+
+// Chart legends filter the directory without changing the snapshot totals.
+document.querySelectorAll('[data-chart-filter]').forEach(button=>button.addEventListener('click',()=>{
+  $('employee-filter').value=button.dataset.chartFilter;
+  $('employee-search').value='';drawDirectory();$('employee-search').focus();
+}));

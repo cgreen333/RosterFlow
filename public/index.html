@@ -3,7 +3,7 @@
 <head>
   <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
   <title>RosterFlow · Employee operations</title>
-  <link rel="stylesheet" href="/style.css"><script src="/app.js" defer></script>
+  <link rel="stylesheet" href="/style.css"><script src="/charts.js" defer></script><script src="/app.js" defer></script>
 </head>
 <body>
 <a class="skip" href="#main">Skip to workspace</a>
@@ -46,7 +46,12 @@
     </section>
 
     <section id="pane-employees" class="pane" aria-label="Employees" hidden>
-      <div class="stats"><div><span>Accounts tracked</span><strong id="stat-total">—</strong></div><div><span>Enabled</span><strong id="stat-active">—</strong></div><div><span>Setup complete</span><strong id="stat-enrolled">—</strong></div><div><span>Enrollment pending</span><strong id="stat-pending">—</strong></div></div>
+      <div class="analytics-heading"><span class="section-number">WORKFORCE SNAPSHOT</span><p id="chart-source">Checking identity provider…</p></div>
+      <div class="analytics-grid">
+        <section class="chart-card enrollment-card" aria-labelledby="enrollment-chart-title"><div class="chart-heading"><h2 id="enrollment-chart-title">Enrollment progress</h2><span>Current status</span></div><div class="enrollment-visual"><div class="ring-wrap"><div id="enrollment-ring"></div><div class="ring-center"><strong id="enrollment-percent">—</strong><span>setup complete</span></div></div><div class="chart-legend"><button class="legend-row" data-chart-filter="enrolled"><i class="dot complete"></i><span>Setup complete</span><strong id="stat-enrolled">—</strong></button><button class="legend-row" data-chart-filter="pending"><i class="dot pending"></i><span>Pending setup</span><strong id="stat-pending">—</strong></button><button class="legend-row" data-chart-filter="disabled"><i class="dot disabled"></i><span>Disabled</span><strong id="stat-disabled">—</strong></button><div id="unknown-legend" class="legend-row"><i class="dot unknown"></i><span>No enrollment data</span><strong id="stat-unknown">—</strong></div></div></div><p id="enrollment-caption" class="chart-footnote">Waiting for account data</p></section>
+        <section class="chart-card" aria-labelledby="department-chart-title"><div class="chart-heading"><h2 id="department-chart-title">Department access</h2><span>Managed groups</span></div><div id="department-chart" class="department-chart"></div><p class="chart-footnote">Group membership across tracked accounts. Multiple memberships can count in more than one department.</p></section>
+        <section class="chart-card availability-card" aria-labelledby="availability-title"><div class="chart-heading"><h2 id="availability-title">Account availability</h2><span>Identity provider</span></div><button class="tracked-total" data-chart-filter="all"><strong id="stat-total">—</strong><span>accounts tracked <span aria-hidden="true">↗</span></span></button><div id="availability-chart"></div><div class="chart-legend availability-legend"><button class="legend-row" data-chart-filter="enabled"><i class="dot enabled"></i><span>Enabled</span><strong id="stat-active">—</strong></button><p>Disabled accounts cannot start a new Keycloak session.</p></div></section>
+      </div>
       <section class="panel"><div class="panel-heading"><div><span class="section-number">DIRECTORY / RECENT IMPORTS</span><h2>Employees & enrollment</h2></div><button id="refresh-directory" class="secondary">Refresh accounts ↻</button></div>
         <div class="employee-links"><a id="mail-inbox" href="http://127.0.0.1:8025" target="_blank" rel="noopener noreferrer" hidden>Welcome email inbox ↗</a><a id="employee-signin" target="_blank" rel="noopener noreferrer" hidden>Employee sign-in ↗</a></div><p id="enrollment-help" class="section-copy"></p>
         <div class="directory-tools"><label class="search"><span class="sr-only">Search employees</span><input id="employee-search" type="search" placeholder="Search name, username, or department"></label><label><span class="sr-only">Filter by account status</span><select id="employee-filter"><option value="all">All accounts</option><option value="enabled">Enabled</option><option value="pending">Enrollment pending</option><option value="enrolled">Setup complete</option><option value="disabled">Disabled</option></select></label></div>
