@@ -16,7 +16,7 @@ npm start
 
 Open [localhost:3000](http://127.0.0.1:3000). There are no packages to install.
 
-The page starts with three sample employees. Preview the roster, review the changes, then type `APPLY` to run it. Importing the same roster again should show no changes. The transfer/departure sample moves Morgan to Operations and disables Alex's account.
+The Import roster page starts with three sample employees. CSV editing and sample rosters are available in expandable sections. Preview the roster, review the changes, then type `APPLY` to run it. Importing the same roster again should show no changes. The transfer/departure sample moves Morgan to Operations and disables Alex's account.
 
 Demo accounts and batch history are saved in `rosterflow-demo.db` between restarts. The header shows which mode is running.
 
@@ -57,7 +57,7 @@ Each employee has a separate result. If an operation fails, inspect the error an
 npm test
 ```
 
-The 35 tests cover CSV validation, approvals, repeat imports, transfers, offboarding, partial failures, recovery, persistence, the local HTTP API, and the Keycloak adapter. Adapter tests use a local HTTP test server.
+The 36 tests cover CSV validation, approvals, repeat imports, transfers, offboarding, partial failures, recovery, persistence, the local HTTP API, and the Keycloak adapter. Adapter tests use a local HTTP test server.
 
 A real Keycloak container and the browser layout have not been verified yet. The next check is to run both sample rosters against the local realm and confirm the account and group changes in Keycloak.
 
@@ -68,3 +68,12 @@ This is a local development app. Approval comes from the person running it; sepa
 Offboarding disables the Keycloak account, requests session logout, and removes managed department groups. It does not remove unrelated roles or guarantee that downstream apps immediately reject existing access tokens. Welcome emails are captured locally in Mailpit. Real mailbox delivery needs a separately configured SMTP service.
 
 The audit history is stored in SQLite and is not tamper-proof. External API calls cannot be rolled back as a single transaction, so partial failures need review before retrying.
+
+## Workspace
+
+- **Import roster:** upload or edit a CSV, preview the plan, then approve it. A four-step indicator follows the import through enrollment.
+- **Employees:** search accounts from recent imports, filter by account or enrollment status, and send welcome emails. Counts use the current provider response.
+- **Activity:** open previous batches to review their results, retry failures, or inspect the execution log.
+- **Connection:** check Keycloak and find the local setup instructions.
+
+The UI test exercises navigation, approval confirmation, edited-roster invalidation, employee filters, email actions, and failed refreshes with a DOM test double. It does not replace a rendered browser check.

@@ -4,13 +4,13 @@ Start with `npm run keycloak`, then restart RosterFlow with `npm start`. Keep Ro
 
 ## Confirm the connection
 
-In RosterFlow, click **Check connection**. It should say **Keycloak connected · rosterflow realm**. This check authenticates the worker service account and reads the realm's department groups. It also reads the current account state for employees in recent imports.
+In RosterFlow, open **Connection** and click **Check connection**. It should say **Keycloak connected · rosterflow realm**. This check authenticates the worker service account and reads the realm's department groups. It also reads the current account state for employees in recent imports.
 
 Click **Open Keycloak users**. Log in as `rosterflow-admin` using `RF_BOOTSTRAP_PASSWORD` from your local `.env`. The realm should be `rosterflow`, not `master`. Don't include your password or `.env` in a recording.
 
 ## Create accounts
 
-Load the onboarding sample and preview it. On a new realm, it proposes three accounts. Review and approve the batch.
+On **Import roster**, expand **Try a sample roster** and choose **New hires** and preview it. On a new realm, it proposes three accounts. Review and approve the batch.
 
 In Keycloak, refresh Users. You should find:
 
@@ -30,7 +30,7 @@ Preview the onboarding sample again. All employees should show **No changes**. T
 
 ## Transfer and offboard
 
-Load the transfer/departure sample, preview, and approve it. Check both the RosterFlow account table and Keycloak:
+Choose **Transfers & departures** under **Try a sample roster**, preview, and approve it. Check both the RosterFlow account table and Keycloak:
 
 - Alex (`employee-1001`) is disabled and has no managed department group.
 - Morgan (`employee-1002`) belongs to `rf-operations` instead of `rf-engineering`.
@@ -40,7 +40,7 @@ The account table is a fresh provider read, separate from the execution audit. Y
 
 ## Show a failed connection
 
-Run `docker compose stop`, then click **Check connection**. RosterFlow should report Keycloak unavailable and clear the account results. It must not show simulated accounts as a successful live connection.
+Run `docker compose stop`, then open **Connection** and click **Check connection**. RosterFlow should report Keycloak unavailable and clear the account results. It must not show simulated accounts as a successful live connection.
 
 Run `docker compose up -d`, wait for Keycloak to start, and check again. If you tried executing during the outage, inspect the batch errors before approving a retry.
 

@@ -28,10 +28,10 @@ Keep these pages open:
 ## Act as IT
 
 1. Confirm that RosterFlow says Keycloak connected.
-2. Click **Load enrollment sample**. Jamie Kim has employee ID `2001` and email `jamie@example.test`.
+2. On **Import roster**, expand **Try a sample roster** and choose **Email enrollment**. Jamie Kim has employee ID `2001` and email `jamie@example.test`.
 3. Preview the roster. A new account should show **Send welcome email** along with its account/group changes.
 4. Type `APPLY` and execute. RosterFlow enables the account with required enrollment actions and asks Keycloak to send the email.
-5. Check the accounts table. Jamie should show **Welcome email sent**.
+5. Click **View employees** to open the accounts table. Jamie should show **Welcome email sent**.
 6. Open the email inbox. Find **Welcome to RosterFlow — set up your account**, addressed to Jamie.
 
 If Jamie already exists from an earlier test, importing the roster will not automatically send another email. Use **Send welcome email** in the account table if the account has no password. The same action works for the original sample accounts created before enrollment was added, provided they are enabled and have no password.
@@ -43,7 +43,7 @@ If Jamie already exists from an earlier test, importing the roster will not auto
 3. Follow Keycloak's steps to verify the email address and choose a password of at least 12 characters. Do not paste the password in RosterFlow or send it in chat.
 4. Open the employee sign-in page in that private window. If the setup link has already signed you in, sign out first so you can test the password.
 5. Sign in as `employee-2001` with the password you chose. You should see Jamie's Keycloak account page.
-6. Back in RosterFlow, click **Check connection**. Jamie should now show **Setup complete**. This means Keycloak reports a password, a verified email, and no outstanding required actions; it is not a record of the sign-in itself.
+6. Back in RosterFlow, click **Refresh accounts**. Jamie should now show **Setup complete**. This means Keycloak reports a password, a verified email, and no outstanding required actions; it is not a record of the sign-in itself.
 
 The link expires after 30 minutes. If it expires before setup is finished and the account still has no password, use **Send another email**. There is a one-minute resend cooldown.
 

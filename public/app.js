@@ -1,54 +1,194 @@
-const $=id=>document.getElementById(id);
-const header='employee_id,first_name,last_name,email,department,status\n';
-const onboarding=header+'1001,Alex,Rivera,alex@example.test,Operations,active\n1002,Morgan,Lee,morgan@example.test,Engineering,active\n1003,Jordan,Patel,jordan@example.test,Finance,active\n';
-const moved=onboarding.replace('Operations,active','Operations,terminated').replace('Engineering,active','Operations,active');
-$('csv').value=onboarding;let selected=null,busy=false;
-function invalidate(){selected=null;$('review').hidden=true;}
-$('csv').addEventListener('input',invalidate);
-async function api(path,body){const res=await fetch(path,body?{method:'POST',headers:{'Content-Type':'application/json','X-RosterFlow':'local'},body:JSON.stringify(body)}:{});const data=await res.json();if(!res.ok)throw Error(data.error||'Request failed');return data;}
-function message(text){$('status').textContent=text;}
-function render(b){selected=b;$('review').hidden=false;$('batch-state').textContent=b.status.replaceAll('_',' ');$('summary').textContent=`${b.rows.length} employees · ${b.rows.filter(r=>r.actions.length).length} with proposed changes · ${b.rows.filter(r=>r.status==='done').length} verified`;
- $('rows').replaceChildren();for(const row of b.rows){const tr=document.createElement('tr');for(const text of [row.desired.first_name+' '+row.desired.last_name+' / '+row.desired.employee_id,row.desired.department,row.actions.join(' · ')||'No changes',row.status+(row.error?' — '+row.error:'')]){const td=document.createElement('td');td.textContent=text;tr.append(td);}$('rows').append(tr);}
- $('audit').replaceChildren();for(const event of b.audit){const li=document.createElement('li');li.textContent=new Date(event.at).toLocaleTimeString()+' · '+event.event;$('audit').append(li);}
- $('approval').hidden=b.status==='complete';$('confirm').value='';$('execute').textContent=b.status==='needs_review'?'Approve retry':'Approve & execute';
-}
-async function history(){const data=await api('/api/batches');$('mode').textContent=data.mode==='demo'?'DEMO · simulated identity':'KEYCLOAK · local identity';$('history').replaceChildren();for(const batch of data.batches){const button=document.createElement('button');button.className='history secondary';button.textContent=`${new Date(batch.created).toLocaleString()} · ${batch.mode} · ${batch.status} · ${batch.rows.length} employees`;button.onclick=()=>{render(batch);$('review').scrollIntoView({behavior:'smooth',block:'start'});};$('history').append(button);}if(!data.batches.length)$('history').textContent='Your first preview will appear here.';await refreshConnection();}
-async function run(fn){if(busy)return;busy=true;$('preview').disabled=true;$('execute').disabled=true;try{await fn();}catch(e){message(e.message);$('status').focus();}finally{busy=false;$('preview').disabled=false;$('execute').disabled=false;}}
-$('sample').onclick=()=>{invalidate();$('csv').value=onboarding;message('Onboarding sample loaded. Preview before executing.');};
-$('changes').onclick=()=>{invalidate();$('csv').value=moved;message('Transfer/departure sample loaded. Run onboarding first for a complete walkthrough.');};
-$('upload').onchange=()=>run(async()=>{const file=$('upload').files[0];if(file){if(file.size>64000)throw Error('CSV must be under 64 KB');invalidate();$('csv').value=await file.text();message('CSV loaded. No changes have been applied.');}});
-$('preview').onclick=()=>run(async()=>{render(await api('/api/preview',{csv:$('csv').value}));await history();message('Preview ready. Review the changes before approving.');$('review').scrollIntoView({behavior:'smooth',block:'start'});});
-$('execute').onclick=()=>run(async()=>{if(!selected)throw Error('Preview a roster first');const b=await api(`/api/batches/${selected.id}/execute`,{confirm:$('confirm').value});render(b);await history();message(b.status==='complete'?'Batch verified successfully.':'Some employees need review. Inspect the result and audit before retrying.');});
-history().catch(e=>message(e.message));
+const $ = id => document.getElementById(id);
+const header = 'employee_id,first_name,last_name,email,department,status\n';
+const onboarding = header + '1001,Alex,Rivera,alex@example.test,Operations,active\n1002,Morgan,Lee,morgan@example.test,Engineering,active\n1003,Jordan,Patel,jordan@example.test,Finance,active\n';
+const moved = onboarding.replace('Operations,active', 'Operations,terminated').replace('Engineering,active', 'Operations,active');
+const enrollment = header + '2001,Jamie,Kim,jamie@example.test,Engineering,active\n';
+const paneCopy = {
+  import: ['Import roster', 'Start with your roster.', 'Review every change before it reaches an employee account.'],
+  employees: ['Employees', 'Accounts, ready for work.', 'Track account status and help employees finish enrollment.'],
+  activity: ['Activity', 'Every import, in one place.', 'Review results, inspect changes, and recover failed operations.'],
+  connection: ['Connection', 'Your identity provider.', 'Check the local Keycloak connection and setup details.'],
+};
+const labels = {preview:'Awaiting approval',running:'Applying changes',complete:'Verified',needs_review:'Needs attention',pending:'Planned',done:'Verified',failed:'Failed'};
+const enrollmentLabels = {enrolled:'Setup complete',actions_pending:'Actions pending',disabled:'Disabled',invited:'Email sent',not_invited:'Not invited',delivery_unknown:'Delivery uncertain'};
+let selected = null, busy = false, directoryData = null;
+$('csv').value = onboarding;
 
-async function refreshConnection(){
-  $('refresh-connection').disabled=true;
+function node(tag, text, className) {
+  const element = document.createElement(tag);
+  if (text !== undefined) element.textContent = text;
+  if (className) element.className = className;
+  return element;
+}
+function badge(text, kind = '') {return node('span', text, 'badge ' + kind);}
+function showPane(name, focus = false) {
+  if (!paneCopy[name]) name = 'import';
+  document.querySelectorAll('.pane').forEach(pane => {pane.hidden = pane.id !== 'pane-' + name;});
+  document.querySelectorAll('[data-pane]').forEach(button => {
+    const active = button.dataset.pane === name;
+    button.classList.toggle('active', active);
+    if (active) button.setAttribute('aria-current','page'); else button.removeAttribute('aria-current');
+  });
+  [$('breadcrumb').textContent, $('page-title').textContent, $('page-description').textContent] = paneCopy[name];
+  if (focus) $('main').focus({preventScroll:true});
+}
+document.querySelectorAll('[data-pane]').forEach(button => button.addEventListener('click', () => showPane(button.dataset.pane, true)));
+function stage(current) {
+  for (let i=1;i<=4;i++) {
+    const item=$('step-'+i);
+    item.classList.toggle('finished',i<current);
+    if(i===current)item.setAttribute('aria-current','step');else item.removeAttribute('aria-current');
+  }
+}
+function message(text, error = false) {
+  $('status').hidden = !text;
+  $('status').textContent = text;
+  $('status').classList.toggle('error',error);
+}
+function updateApproval() {
+  $('execute').disabled = busy || !selected || selected.status==='complete' || $('confirm').value!=='APPLY';
+}
+$('confirm').addEventListener('input',updateApproval);
+function invalidate() {selected=null;$('review').hidden=true;stage(1);updateApproval();}
+$('csv').addEventListener('input', () => {invalidate();$('roster-source').textContent='Edited roster · ready to preview';});
+function loadSample(csv, name) {
+  if(busy)return;
+  invalidate();$('csv').value=csv;$('roster-source').textContent=name+' · sample roster';
+  message('Sample loaded. Preview it before applying any changes.');
+}
+$('sample').onclick=()=>loadSample(onboarding,'onboarding.csv');
+$('changes').onclick=()=>loadSample(moved,'changes.csv');
+$('enrollment-sample').onclick=()=>loadSample(enrollment,'enrollment.csv');
+async function api(path,body) {
+  const res=await fetch(path,body?{method:'POST',headers:{'Content-Type':'application/json','X-RosterFlow':'local'},body:JSON.stringify(body)}:{});
+  const data=await res.json();if(!res.ok)throw Error(data.error||'Request failed');return data;
+}
+function render(batch) {
+  selected=batch;$('review').hidden=false;
+  $('batch-state').textContent=labels[batch.status]||batch.status;
+  $('batch-state').className='badge '+(batch.status==='needs_review'?'warning':batch.status==='complete'?'':'neutral');
+  const changed=batch.rows.filter(row=>row.actions.length).length;
+  const done=batch.rows.filter(row=>row.status==='done').length;
+  const failed=batch.rows.filter(row=>row.status==='failed').length;
+  $('summary').textContent=`${batch.rows.length} employees · ${changed} with changes · ${done} verified${failed?' · '+failed+' need attention':''}`;
+  $('rows').replaceChildren();
+  for(const row of batch.rows) {
+    const tr=node('tr'),employee=node('td',row.desired.first_name+' '+row.desired.last_name);
+    employee.append(node('small','ID '+row.desired.employee_id));tr.append(employee,node('td',row.desired.department),node('td',row.actions.join(' · ')||'No changes'));
+    const result=node('td');result.append(badge(labels[row.status]||row.status,row.status==='failed'?'error':row.status==='done'?'':'neutral'));
+    if(row.error)result.append(node('small',row.error));tr.append(result);$('rows').append(tr);
+  }
+  $('audit').replaceChildren();
+  for(const event of batch.audit){$('audit').append(node('li',new Date(event.at).toLocaleTimeString()+' · '+event.event));}
+  $('approval').hidden=batch.status==='complete';$('completion').hidden=batch.status!=='complete';
+  $('confirm').value='';$('execute').textContent=batch.status==='needs_review'?'Approve retry':'Approve & apply';
+  stage(batch.status==='complete'?4:2);updateApproval();
+}
+async function history() {
+  const data=await api('/api/batches');
+  $('mode').textContent=data.mode==='demo'?'Demo · simulated accounts':'Keycloak · local realm';
+  $('history').replaceChildren();
+  for(const batch of data.batches) {
+    const button=node('button',undefined,'history');
+    const text=node('span',new Date(batch.created).toLocaleString());
+    text.append(node('small',`${batch.rows.length} employees · ${batch.rows.filter(row=>row.status==='done').length} verified · ${batch.mode}`));
+    button.append(text,badge(labels[batch.status]||batch.status,batch.status==='needs_review'?'warning':batch.status==='complete'?'':'neutral'));
+    button.onclick=()=>{render(batch);showPane('import');$('review-title').focus();};$('history').append(button);
+  }
+  if(!data.batches.length)$('history').append(node('p','Your import history will appear here after your first preview.','empty'));
+  await refreshConnection();
+}
+async function run(fn) {
+  if(busy)return;busy=true;
+  const controls=['preview','upload','csv','sample','changes','enrollment-sample','confirm'];
+  controls.forEach(id=>{$(id).disabled=true;});updateApproval();
+  try{await fn();}catch(error){message(error.message,true);$('status').focus();}
+  finally{busy=false;controls.forEach(id=>{$(id).disabled=false;});$('preview').textContent='Preview changes →';updateApproval();if(directoryData)drawDirectory();}
+}
+$('upload').onchange=()=>run(async()=>{
+  const file=$('upload').files[0];if(!file)return;
+  if(file.size>64000)throw Error('CSV must be under 64 KB');
+  invalidate();$('csv').value=await file.text();$('roster-source').textContent=file.name;
+  message('Roster loaded. Preview to see which accounts will change.');
+});
+$('preview').onclick=()=>run(async()=>{
+  $('preview').textContent='Comparing accounts…';message('Comparing your roster with the identity provider…');
+  render(await api('/api/preview',{csv:$('csv').value}));
+  message('Plan ready. Review the changes below; no accounts have changed.');$('review-title').focus();
+  await history();
+});
+$('execute').onclick=()=>run(async()=>{
+  if(!selected)throw Error('Preview a roster first');
+  stage(3);$('execute').textContent='Applying & verifying…';message('Applying the approved changes and checking each account…');
   try {
-    const data=await api('/api/connection');
+    const batch=await api(`/api/batches/${selected.id}/execute`,{confirm:$('confirm').value});render(batch);
+    message(batch.status==='complete'?'Account changes verified. Open Employees to track enrollment.':'Some employees need attention. Review the errors before approving a retry.',batch.status!=='complete');
+    await history();
+  }catch(error){stage(2);$('execute').textContent=selected.status==='needs_review'?'Approve retry':'Approve & apply';throw error;}
+});
+$('go-employees').onclick=()=>{showPane('employees',true);refreshConnection();};
+$('refresh-history').onclick=()=>run(history);
+function drawDirectory() {
+  const data=directoryData;
+  const users=data?.connected?data.employees:[];
+  $('stat-total').textContent=data?.connected?users.length:'—';
+  $('stat-active').textContent=data?.connected?users.filter(user=>user.enabled).length:'—';
+  $('stat-enrolled').textContent=data?.connected?users.filter(user=>user.enrollment?.state==='enrolled').length:'—';
+  $('stat-pending').textContent=data?.connected?users.filter(user=>user.enabled&&user.enrollment&&user.enrollment.state!=='enrolled').length:'—';
+  const query=$('employee-search').value.trim().toLowerCase(),filter=$('employee-filter').value;
+  const matches=users.filter(user=>{
+    const match=filter==='all'||filter==='enabled'&&user.enabled||filter==='disabled'&&!user.enabled||filter==='enrolled'&&user.enrollment?.state==='enrolled'||filter==='pending'&&user.enabled&&user.enrollment&&user.enrollment.state!=='enrolled';
+    return match&&[user.name,user.username,user.email,...user.groups].join(' ').toLowerCase().includes(query);
+  });
+  $('directory').replaceChildren();
+  for(const user of matches) {
+    const tr=node('tr'),name=node('td',user.name);name.append(node('small',user.username),node('small',user.email));
+    const account=node('td');account.append(badge(user.enabled?'Enabled':'Disabled',user.enabled?'':'neutral'));
+    const group=node('td',user.groups.map(g=>g.replace(/^rf-/, '')).join(', ')||'—');
+    const enroll=node('td'),state=user.enrollment?.state;enroll.append(badge(enrollmentLabels[state]||'Demo account',state==='enrolled'?'':state==='delivery_unknown'?'warning':'neutral'));
+    const action=node('td');
+    if(data.mode==='keycloak'&&user.enrollment?.canSend) {
+      const button=node('button',state==='not_invited'?'Send welcome email':'Resend email','secondary');
+      button.disabled=busy;
+      button.onclick=()=>run(async()=>{
+        if(!window.confirm(`Send a welcome email to ${user.email}? It will be captured in the local test inbox.`))return;
+        const result=await api('/api/employees/'+encodeURIComponent(user.employeeId)+'/enroll',{confirm:'SEND'});
+        await history();message(result.sent?'Welcome email sent. Open the welcome email inbox to continue enrollment.':'No email sent. This account already has a password or has completed setup.');
+      });action.append(button);
+    }else action.textContent='—';
+    tr.append(name,account,group,enroll,action);$('directory').append(tr);
+  }
+  $('directory-empty').hidden=matches.length>0;
+  $('directory-empty').textContent=!data?.connected?'Connect the identity provider to check employee accounts.':users.length?'No employees match these filters.':'No accounts yet. Apply a roster to get started.';
+}
+$('employee-search').addEventListener('input',drawDirectory);
+$('employee-filter').addEventListener('change',drawDirectory);
+let checking=false;
+async function refreshConnection() {
+  if(checking)return;checking=true;
+  $('refresh-connection').disabled=true;$('refresh-directory').disabled=true;
+  try {
+    const data=await api('/api/connection');directoryData=data;
     const real=data.mode==='keycloak';
-    $('connection-state').textContent=data.connected?(real?'Keycloak connected · rosterflow realm':'Demo mode · simulated accounts'):(real?'Keycloak unavailable':'Demo provider unavailable');
+    $('connection-state').textContent=data.connected?(real?'Keycloak connected · rosterflow realm':'Demo mode · simulated accounts'):'Identity provider unavailable';
     $('connection-state').className=data.connected&&real?'connected':'';
-    $('connection-help').textContent=data.error||(real?'Account creation, group changes, and disabling now use the Keycloak Admin API.':'To make real identity changes, start your local Keycloak server using the steps below.');
+    $('connection-pill').textContent=data.connected?(real?'● Keycloak connected':'Demo mode'):'Connection unavailable';
+    $('connection-pill').className='badge '+(!data.connected?'error':real?'':'neutral');
+    $('connection-help').textContent=data.error||(real?'Account changes and enrollment use your local Keycloak realm.':'Demo mode simulates accounts. Connect Keycloak to test real account creation and enrollment.');
     $('connection-setup').open=!real||!data.connected;
-    $('keycloak-admin').hidden=!real;
-    if(data.adminUrl)$('keycloak-admin').href=data.adminUrl;
-    $('directory').replaceChildren();
-    const enrollmentLabels={enrolled:'Setup complete',actions_pending:'Finish required actions in Keycloak',disabled:'Disabled',invited:'Welcome email sent',not_invited:'Not invited',delivery_unknown:'Check inbox before resending'};
+    $('keycloak-admin').hidden=!real;if(data.adminUrl)$('keycloak-admin').href=data.adminUrl;
     $('mail-inbox').hidden=!real;$('employee-signin').hidden=!real;
     if(data.signInUrl)$('employee-signin').href=data.signInUrl;
-    $('enrollment-help').textContent=real?'Emails are captured locally in Mailpit, not delivered to real inboxes. Open the welcome link to verify the address and choose a password, then test employee sign-in.':'Connect Keycloak to test real email enrollment. Demo mode does not send email.';
-    for(const user of data.employees){
-      const tr=document.createElement('tr');
-      for(const value of [user.username+' · '+user.name,user.enabled?'Enabled':'Disabled',user.groups.join(', ')||'None',enrollmentLabels[user.enrollment?.state]||'Keycloak required']){const td=document.createElement('td');td.textContent=value;tr.append(td);}
-      const action=document.createElement('td');
-      if(data.connected&&real&&user.enrollment?.canSend){const button=document.createElement('button');button.className='secondary';button.textContent=user.enrollment.state==='not_invited'?'Send welcome email':'Send another email';button.onclick=()=>run(async()=>{if(!window.confirm('Send an enrollment email to '+user.email+'? The local test setup captures it in Mailpit.'))return;button.disabled=true;try{const result=await api('/api/employees/'+encodeURIComponent(user.employeeId)+'/enroll',{confirm:'SEND'});await history();message(result.sent?'Welcome email accepted by Keycloak. Open the local email inbox.':'No email sent: this account already has a password or completed setup.');}finally{button.disabled=false;}});action.append(button);}
-      else action.textContent='—';tr.append(action);$('directory').append(tr);
-    }
-    $('directory-help').textContent=!data.connected?'Accounts could not be checked. No simulated fallback is used.':data.employees.length?(real?'Read directly from Keycloak. Open its admin console to verify the same accounts.':'These accounts are stored in the local simulator.'):'No managed accounts found for recent imports. Run the onboarding sample first.';
-    $('checked-at').textContent='Checked '+new Date(data.checkedAt).toLocaleTimeString();
-  }catch(error){$('connection-state').textContent='Connection check failed';$('connection-help').textContent=error.message;$('directory').replaceChildren();$('keycloak-admin').hidden=true;$('mail-inbox').hidden=true;$('employee-signin').hidden=true;$('directory-help').textContent='Previous account results cleared. Check the connection again.';}
-  finally{$('refresh-connection').disabled=false;}
+    $('enrollment-help').textContent=real?'Welcome emails go to the local Mailpit inbox. Employees follow the link to verify their address and choose a password.':'Demo accounts are simulated. Connect Keycloak to send welcome emails and test enrollment.';
+    $('directory-help').textContent=data.connected?(real?'Live Keycloak data · accounts from recent imports only':'Simulated accounts · recent imports only'):'Accounts unavailable. No simulated fallback is used.';
+    $('checked-at').textContent='Checked '+new Date(data.checkedAt).toLocaleTimeString();drawDirectory();
+  }catch(error){
+    directoryData=null;drawDirectory();$('connection-state').textContent='Connection check failed';$('connection-help').textContent=error.message;
+    $('connection-pill').textContent='Connection unavailable';$('connection-pill').className='badge error';
+    ['keycloak-admin','mail-inbox','employee-signin'].forEach(id=>{$(id).hidden=true;});
+    $('directory-help').textContent='Previous results cleared. Refresh to try again.';$('checked-at').textContent='';
+  }finally{checking=false;$('refresh-connection').disabled=false;$('refresh-directory').disabled=false;}
 }
 $('refresh-connection').onclick=refreshConnection;
-
-$('enrollment-sample').onclick=()=>{invalidate();$('csv').value=header+'2001,Jamie,Kim,jamie@example.test,Engineering,active\n';message('Enrollment sample loaded. Preview and approve to create Jamie and send a local welcome email.');};
+$('refresh-directory').onclick=refreshConnection;
+stage(1);history().catch(error=>message(error.message,true));
