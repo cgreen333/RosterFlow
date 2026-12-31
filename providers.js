@@ -28,6 +28,7 @@ export class KeycloakProvider {
   async call(path,method='GET',body){
     const res=await this.fetcher(`${this.url}/admin/realms/${this.realm}${path}`,{method,headers:{Authorization:`Bearer ${await this.token()}`,'Content-Type':'application/json'},...(body?{body:JSON.stringify(body)}:{}),signal:AbortSignal.timeout(10000),redirect:'error'});
     if(res.status===401)this.expires=0;
+    if(res.status===401)throw Error('Keycloak rejected the worker token (401). Run npm run keycloak to check the required kc-admin-api client scope.');
     if(!res.ok)throw Error(`Keycloak ${method} failed (${res.status}). Inspect the local realm and retry.`);
     return res.status===204||res.status===201?null:res.json();
   }

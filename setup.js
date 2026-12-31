@@ -1,5 +1,6 @@
 // Set up the local realm and the service account used by the app.
 import {KeycloakProvider,managedGroups} from './providers.js';
+import {ensureAdminApiScope} from './keycloak-scope.js';
 const url='http://127.0.0.1:8080';
 if(!process.env.RF_BOOTSTRAP_PASSWORD||!process.env.RF_CLIENT_SECRET)throw Error('Run node configure.js first');
 const options=()=>({signal:AbortSignal.timeout(10000),redirect:'error'});
@@ -16,7 +17,9 @@ const groups=await admin('/realms/rosterflow/groups?max=1000');
 for(const name of managedGroups)if(!groups.some(g=>g.name===name))await admin('/realms/rosterflow/groups','POST',{name});
 let clients=await admin('/realms/rosterflow/clients?clientId=rosterflow-worker');
 if(!clients.length){await admin('/realms/rosterflow/clients','POST',{clientId:'rosterflow-worker',enabled:true,protocol:'openid-connect',publicClient:false,serviceAccountsEnabled:true,standardFlowEnabled:false,directAccessGrantsEnabled:false,secret:process.env.RF_CLIENT_SECRET});clients=await admin('/realms/rosterflow/clients?clientId=rosterflow-worker');}
-const worker=clients[0],account=await admin(`/realms/rosterflow/clients/${worker.id}/service-account-user`);
+const worker=clients[0];
+await ensureAdminApiScope(admin,worker.id);
+const account=await admin(`/realms/rosterflow/clients/${worker.id}/service-account-user`);
 const [management]=await admin('/realms/rosterflow/clients?clientId=realm-management');
 const roles=[];for(const role of ['manage-users','view-users','query-users','query-groups'])roles.push(await admin(`/realms/rosterflow/clients/${management.id}/roles/${role}`));
 await admin(`/realms/rosterflow/users/${account.id}/role-mappings/clients/${management.id}`,'POST',roles);

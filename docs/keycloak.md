@@ -64,3 +64,11 @@ The launcher checks the command, engine, Linux container mode, and Compose befor
 - **Compose unavailable:** check `docker compose version` and your Docker Desktop installation.
 
 No data reset or container deletion is needed for these checks.
+
+## Worker token rejected (401)
+
+Recent Keycloak releases require custom Admin API clients to have the built-in `kc-admin-api` client scope. The worker also needs its existing user-management roles. Setup now assigns the scope as a default on both new and existing worker clients.
+
+If setup reached its final worker check and failed with HTTP 401, pull the latest code and rerun `npm run keycloak`. It repairs the existing client and obtains a fresh token. Keep your `.env` and Docker volume; credentials and employee accounts do not need to be reset.
+
+Reference: [Keycloak's Admin API audience requirement](https://www.keycloak.org/docs/latest/upgrading/).
