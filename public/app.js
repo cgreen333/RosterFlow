@@ -96,7 +96,7 @@ async function history() {
     button.onclick=()=>{render(batch);showPane('import');$('review-title').focus();};$('history').append(button);
   }
   if(!data.batches.length)$('history').append(node('p','Your import history will appear here after your first preview.','empty'));
-  await refreshConnection();
+  await refreshConnection();await refreshSlack();
 }
 async function run(fn) {
   if(busy)return;busy=true;
@@ -194,3 +194,27 @@ document.querySelectorAll('[data-chart-filter]').forEach(button=>button.addEvent
   $('employee-filter').value=button.dataset.chartFilter;
   $('employee-search').value='';drawDirectory();$('employee-search').focus();
 }));
+
+async function refreshSlack(){
+  $('refresh-slack').disabled=true;
+  try{
+    const data=await api('/api/slack');
+    $('slack-state').textContent=data.configured?'Webhook configured · delivery confirmed only after Slack accepts a message':'Not connected · add SLACK_WEBHOOK_URL to .env';
+    $('slack-deliveries').replaceChildren();
+    for(const delivery of data.deliveries){
+      const row=node('div',undefined,'slack-delivery');
+      const text=node('div',delivery.state==='sending'?'Delivery uncertain after interruption':delivery.state.replaceAll('_',' '));
+      text.append(node('small',delivery.updated_at+' · '+delivery.attempts+' attempts'));
+      if(delivery.error)text.append(node('small',delivery.error));row.append(text);
+      if(data.configured&&delivery.state!=='sent'){
+        const button=node('button','Retry notification','secondary');button.disabled=Date.now()<delivery.next_attempt;
+        if(button.disabled)text.append(node('small','Retry after '+new Date(delivery.next_attempt).toLocaleTimeString()+' · refresh this list when ready'));
+        button.onclick=()=>run(async()=>{if(!window.confirm('Check Slack first: retrying an uncertain delivery can post a duplicate. Send again?'))return;await api('/api/slack/'+delivery.id+'/retry',{confirm:'SEND'});await refreshSlack();});row.append(button);
+      }
+      $('slack-deliveries').append(row);
+    }
+  }catch(error){$('slack-state').textContent='Slack status unavailable';$('slack-deliveries').replaceChildren();}
+  finally{$('refresh-slack').disabled=false;}
+}
+$('refresh-slack').onclick=refreshSlack;
+refreshSlack();

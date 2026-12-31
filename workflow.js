@@ -49,7 +49,7 @@ export class Workflow {
     if(this.busy)throw Error('Another batch is executing');this.busy=true;
     try{
       const b=this.get(id);if(b.mode!==this.provider.mode)throw Error('Provider mode changed; create a new preview');
-      if(b.status==='complete')return b;
+      if(b.status==='complete'){if(this.notifications)await this.notifications.notify(b);return b;}
       if(Date.now()-Date.parse(b.created)>3600000)throw Error('Preview expired after one hour; create a new preview');
       this.event(id,'Local operator approved execution / retry');b.status='running';this.save(b);
       const groups=await this.provider.groups();
@@ -82,7 +82,7 @@ export class Workflow {
         }catch(e){row.status='failed';row.error=e.message;this.event(id,row.desired.employee_id+': '+e.message);}
         this.save(b);
       }
-      b.status=b.rows.every(r=>r.status==='done')?'complete':'needs_review';this.save(b);return this.get(id);
+      b.status=b.rows.every(r=>r.status==='done')?'complete':'needs_review';this.save(b);if(this.notifications)await this.notifications.notify(b);return this.get(id);
     }finally{this.busy=false;}
   }
 }

@@ -57,7 +57,7 @@ Each employee has a separate result. If an operation fails, inspect the error an
 npm test
 ```
 
-The 39 tests cover CSV validation, approvals, repeat imports, transfers, offboarding, partial failures, recovery, persistence, the local HTTP API, and the Keycloak adapter. Adapter tests use a local HTTP test server.
+The 44 tests cover CSV validation, approvals, repeat imports, transfers, offboarding, partial failures, recovery, persistence, the local HTTP API, and the Keycloak adapter. Adapter tests use a local HTTP test server.
 
 A real Keycloak container and the browser layout have not been verified yet. The next check is to run both sample rosters against the local realm and confirm the account and group changes in Keycloak.
 
@@ -79,3 +79,9 @@ The audit history is stored in SQLite and is not tamper-proof. External API call
 The UI test exercises navigation, approval confirmation, edited-roster invalidation, employee filters, email actions, and failed refreshes with a DOM test double. It does not replace a rendered browser check.
 
 The Employees page includes an enrollment ring, managed-department bars, and an enabled/disabled account breakdown. All charts use the current provider snapshot of recent imports. Legend buttons filter the directory; chart totals remain tied to the full snapshot. There is no historical enrollment trend because that data is not collected yet.
+
+## Slack and hosting
+
+Connect a real test channel using the [Slack setup guide](docs/slack.md). Batch summaries have persistent delivery status and manual recovery; a notification failure does not undo account changes. The webhook remains server-side in `.env`.
+
+The app is still local. The [deployment notes](docs/deployment.md) describe the private admin hosting requirements and the work needed before publishing a public demo.
